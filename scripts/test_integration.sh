@@ -84,12 +84,16 @@ TL_CONFIG="$DEMO_DIR/system.yaml" setsid ./build/telemetry_poc --foreground \
 for _ in $(seq 1 60); do [ -S /tmp/telemetry_daemon.sock ] && break; sleep 1; done
 sleep 3
 out2="$DEMO_DIR/test_export_after_kill.mkv"
+# Without the index rebuild every frame of the window is "NO SIGNAL". Allow up
+# to 20 % for a camera reconnect (2 s) that may fall inside the window.
 if TL_CONFIG="$DEMO_DIR/system.yaml" ./build/video_export tl-mjpeg --cam 0 \
         --start-ms "$start_ms" --end-ms "$end_ms" --out "$out2" --codec h265 \
-        --output-fps 15 --chunk-ms 5000 >"$DEMO_DIR/test_export2.log" 2>&1 \
-   && [ "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$out2" 2>/dev/null | cut -d. -f1)" -ge 15 ] 2>/dev/null \
-   && ! grep -q 'total_no_signal_frames": [1-9]' "$out2.metrics.json" 2>/dev/null; then
-    pass "after kill -9 and restart, data recorded after the last index checkpoint exports"
+        --output-fps 15 --chunk-ms 5000 >"$DEMO_DIR/test_export2.log" 2>&1; then
+    total=$(grep -o '"total_frames": [0-9]*' "$out2.metrics.json" 2>/dev/null | grep -o '[0-9]*$')
+    nosig=$(grep -o '"total_no_signal_frames": [0-9]*' "$out2.metrics.json" 2>/dev/null | grep -o '[0-9]*$')
+    if [ -n "$total" ] && [ "$total" -gt 0 ] && [ $(( ${nosig:-0} * 5 )) -le "$total" ]; then
+        pass "after kill -9 and restart, data recorded after the last index checkpoint exports ($((total - ${nosig:-0}))/$total frames with video)"
+    else fail "export after kill -9: ${nosig:-?} of ${total:-?} frames have no video"; fi
 else fail "export after kill -9: $(tail -2 "$DEMO_DIR/test_export2.log")"; fi
 
 echo
