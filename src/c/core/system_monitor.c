@@ -332,13 +332,23 @@ int system_monitor_check_temperature(void) {
         // Convert to degrees Celsius (typically in millidegrees)
         int temp_c = temperature / 1000;
         
+        /* This check runs many times per second; log at most once a minute. */
+        static time_t s_last_temp_log = 0;
+        time_t now_s = time(NULL);
+        int may_log = (now_s - s_last_temp_log) >= 60;
         if (temp_c >= CRITICAL_TEMPERATURE) {
-            log_error("Critical temperature: %d°C", temp_c);
-            system_log_add_entry(EVENT_TYPE_MAINTENANCE, 0, SEVERITY_CRITICAL,
-                               "Critical temperature detected");
+            if (may_log) {
+                s_last_temp_log = now_s;
+                log_error("Critical temperature: %d°C", temp_c);
+                system_log_add_entry(EVENT_TYPE_MAINTENANCE, 0, SEVERITY_CRITICAL,
+                                   "Critical temperature detected");
+            }
             return ERROR_INVALID_PARAMETER;
         } else if (temp_c >= CRITICAL_TEMPERATURE - 10) {
-            log_warn("High temperature: %d°C", temp_c);
+            if (may_log) {
+                s_last_temp_log = now_s;
+                log_warn("High temperature: %d°C", temp_c);
+            }
         }
     } else {
         fclose(temp_file);

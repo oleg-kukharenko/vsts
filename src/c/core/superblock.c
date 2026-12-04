@@ -772,10 +772,15 @@ int write_superblock(const superblock_t *sb_in)
     log_info("Superblock written to slot %d, generation=%u, crc=0x%08X",
              slot, new_gen, crc);
 
-    /* Update in-memory singleton as well */
+    /* Update only the generation and CRC in memory. Copying the whole
+     * snapshot back would roll back write positions and counters that
+     * writers changed while this copy was being written and synced
+     * (raw_storage_periodic_sync calls this without the storage lock). */
     superblock_t *mem_sb = superblock_get();
-    if (mem_sb != NULL) {
-        memcpy(mem_sb, &tmp, sizeof(superblock_t));
+    if (mem_sb != NULL && mem_sb != &tmp) {
+        sb_set_generation(mem_sb, new_gen);
+        sb_set_stored_crc(mem_sb, crc);
+        mem_sb->last_modified = tmp.last_modified;
     }
 
     return SUCCESS;

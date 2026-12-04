@@ -7240,8 +7240,15 @@ int init_camera_indexes(void)
     }
 
     uint64_t usable = half_bytes - reserve;
+    /* Share the index between the configured cameras. Dividing by
+     * MAX_CAMERAS (30) left most of the index unused with fewer cameras: with
+     * 4 cameras it covered only about a fifth of the recorded video. Slots of
+     * cameras that are not configured get a token capacity. */
+    uint32_t ncam = (g_cfg && g_cfg->camera_count > 0) ? (uint32_t)g_cfg->camera_count : MAX_CAMERAS;
+    if (ncam > MAX_CAMERAS) ncam = MAX_CAMERAS;
     uint32_t max_entries_per_camera =
-        (uint32_t)(usable / ((uint64_t)MAX_CAMERAS * (uint64_t)sizeof(video_chunk_header_t)));
+        (uint32_t)(usable / ((uint64_t)ncam * (uint64_t)sizeof(video_chunk_header_t)));
+    const uint32_t unused_camera_capacity = 64;
 
     if (max_entries_per_camera < 1024) {
         log_warn("Very small index capacity per camera: %u", max_entries_per_camera);
@@ -7249,7 +7256,8 @@ int init_camera_indexes(void)
 
     for (int i = 0; i < MAX_CAMERAS; i++)
     {
-        g_camera_indexes[i].entries = malloc((size_t)max_entries_per_camera * sizeof(video_chunk_header_t));
+        uint32_t cap = ((uint32_t)i < ncam) ? max_entries_per_camera : unused_camera_capacity;
+        g_camera_indexes[i].entries = malloc((size_t)cap * sizeof(video_chunk_header_t));
         if (!g_camera_indexes[i].entries)
         {
             log_error("Failed to allocate index for camera %d", i + 1);
@@ -7261,14 +7269,15 @@ int init_camera_indexes(void)
         }
 
         g_camera_indexes[i].count = 0;
-        g_camera_indexes[i].capacity = max_entries_per_camera;
+        g_camera_indexes[i].capacity = cap;
         g_camera_indexes[i].min_timestamp = UINT64_MAX;
         g_camera_indexes[i].max_timestamp = 0;
         pthread_mutex_init(&g_camera_indexes[i].mutex, NULL);
     }
 
     g_indexes_initialized = 1;
-    log_info("Camera indexes initialized with %u entries per camera", max_entries_per_camera);
+    log_info("Camera indexes initialized with %u entries per camera (%u cameras)",
+             max_entries_per_camera, ncam);
     return SUCCESS;
 }
 
