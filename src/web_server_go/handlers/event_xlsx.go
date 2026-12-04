@@ -230,9 +230,9 @@ func buildEventXLSX(evt *eventDetailJSON, blockIdx int) (*excelize.File, error) 
 	// Chart 1: AX (row 9)
 	axChart := &excelize.Chart{
 		Type:  excelize.Line,
-		Title: []excelize.RichTextRun{{Text: chartTitle("Longitudinal Acceleration AX (g)")}},
-		XAxis: excelize.ChartAxis{Title: []excelize.RichTextRun{{Text: "Time"}}},
-		YAxis: excelize.ChartAxis{Title: []excelize.RichTextRun{{Text: "g"}}, Minimum: axYMin, Maximum: axYMax},
+		Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: chartTitle("Longitudinal Acceleration AX (g)")}}},
+		XAxis: excelize.ChartAxis{Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: "Time"}}}},
+		YAxis: excelize.ChartAxis{Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: "g"}}}, Minimum: axYMin, Maximum: axYMax},
 		Series: []excelize.ChartSeries{
 			{Name: "AX", Categories: catRange, Values: dataRange(3)},
 		},
@@ -244,9 +244,9 @@ func buildEventXLSX(evt *eventDetailJSON, blockIdx int) (*excelize.File, error) 
 	// Chart 2: AY (row 31)
 	ayChart := &excelize.Chart{
 		Type:  excelize.Line,
-		Title: []excelize.RichTextRun{{Text: chartTitle("Lateral Acceleration AY (g)")}},
-		XAxis: excelize.ChartAxis{Title: []excelize.RichTextRun{{Text: "Time"}}},
-		YAxis: excelize.ChartAxis{Title: []excelize.RichTextRun{{Text: "g"}}, Minimum: ayYMin, Maximum: ayYMax},
+		Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: chartTitle("Lateral Acceleration AY (g)")}}},
+		XAxis: excelize.ChartAxis{Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: "Time"}}}},
+		YAxis: excelize.ChartAxis{Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: "g"}}}, Minimum: ayYMin, Maximum: ayYMax},
 		Series: []excelize.ChartSeries{
 			{Name: "AY", Categories: catRange, Values: dataRange(4)},
 		},
@@ -258,9 +258,9 @@ func buildEventXLSX(evt *eventDetailJSON, blockIdx int) (*excelize.File, error) 
 	// Chart 3: Speed (row 53)
 	speedChart := &excelize.Chart{
 		Type:  excelize.Line,
-		Title: []excelize.RichTextRun{{Text: chartTitle("Speed (km/h)")}},
-		XAxis: excelize.ChartAxis{Title: []excelize.RichTextRun{{Text: "Time"}}},
-		YAxis: excelize.ChartAxis{Title: []excelize.RichTextRun{{Text: "km/h"}}, Minimum: spdYMin, Maximum: spdYMax},
+		Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: chartTitle("Speed (km/h)")}}},
+		XAxis: excelize.ChartAxis{Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: "Time"}}}},
+		YAxis: excelize.ChartAxis{Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: "km/h"}}}, Minimum: spdYMin, Maximum: spdYMax},
 		Series: []excelize.ChartSeries{
 			{Name: "Speed", Categories: catRange, Values: dataRange(2)},
 		},
