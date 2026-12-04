@@ -39,7 +39,7 @@ typedef struct {
     uint32_t cpu_period_us;     /* cpu.max period, default 100000 (100ms)*/
     uint16_t cpu_weight;        /* cpu.weight 1-10000, default 100       */
     uint16_t reserved;
-    uint64_t memory_max;        /* memory.max in bytes, 0=unlimited      */
+    uint64_t memory_max;        /* written as memory.high (soft limit), 0=unlimited */
 } drm_resource_profile_t;
 
 /* ── Process flags ───────────────────────────────────────────────── */

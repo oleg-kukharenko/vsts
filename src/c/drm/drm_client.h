@@ -116,7 +116,8 @@ static int drm_client_rpc(const char *sock_path,
     if (fd < 0) return -1;
 
     /* Set timeout */
-    struct timeval tv = { .tv_sec = 0, .tv_usec = DRM_IPC_TIMEOUT_MS * 1000 };
+    struct timeval tv = { .tv_sec = DRM_IPC_TIMEOUT_MS / 1000,
+                          .tv_usec = (DRM_IPC_TIMEOUT_MS % 1000) * 1000 };
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 

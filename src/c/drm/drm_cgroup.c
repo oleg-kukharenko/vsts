@@ -229,8 +229,12 @@ int drm_cgroup_write_weight(const char *scope_name, uint16_t weight)
 
 int drm_cgroup_write_memory(const char *scope_name, uint64_t max_bytes)
 {
+    /* The priority's memory figure is written as memory.high, a soft limit:
+     * above it the kernel reclaims and throttles the group but does not kill
+     * it. memory.max (the OOM-kill limit) is left at "max". A hard limit
+     * killed exports (about 1.2 GB for 720p) running at LOW (512 MB). */
     char path[512];
-    if (build_path(path, sizeof(path), scope_name, "memory.max") < 0)
+    if (build_path(path, sizeof(path), scope_name, "memory.high") < 0)
         return -1;
 
     char val[32];
@@ -239,7 +243,12 @@ int drm_cgroup_write_memory(const char *scope_name, uint64_t max_bytes)
     else
         snprintf(val, sizeof(val), "%" PRIu64, max_bytes);
 
-    return cgroup_write(path, val);
+    int rc = cgroup_write(path, val);
+
+    char maxpath[512];
+    if (build_path(maxpath, sizeof(maxpath), scope_name, "memory.max") == 0)
+        (void)cgroup_write(maxpath, "max");
+    return rc;
 }
 
 int drm_cgroup_write_swap(const char *scope_name, uint64_t max_bytes)

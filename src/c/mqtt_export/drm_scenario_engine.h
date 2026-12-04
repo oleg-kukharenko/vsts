@@ -42,7 +42,7 @@ typedef struct {
 
     /* Collision/spike override: injected via EVT_CONTEXT accel_g > 0.8 */
     float accel_override_g;    /* decays to 0 over a few ticks */
-    int   accel_override_ticks; /* ticks remaining before clearing override */
+    uint64_t accel_override_until_ms; /* monotonic ms when the override is cleared */
     int   accident_triggered;  /* 1 = accident event recorder trigger fired */
 
     /* Auto-managed pose priority (activates when moving + doors closed) */
@@ -61,7 +61,8 @@ typedef struct {
     pid_t incident_report_pid; /* PID of spawned incident_report (0 = none) */
     const char *report_path;   /* path to incident_report binary */
     int report_spawned;        /* 1 = already spawned for this scenario */
-    int report_spawn_delay;    /* ticks remaining before spawning report (post-recording wait) */
+    uint64_t report_spawn_at_ms; /* monotonic ms to spawn the report (0 = not scheduled) */
+    uint64_t last_tick_ms;       /* monotonic ms of the previous tick (speed integration) */
 } drm_scenario_engine_t;
 
 /* Initialize (does not start anything). */

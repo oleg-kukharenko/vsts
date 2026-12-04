@@ -93,7 +93,7 @@
                                 <b>Rush Hour</b> <small class="d-none d-xl-inline text-muted">freq stops</small>
                             </button>
                             <button class="btn btn-outline-danger btn-sm scenario-btn" onclick="startScenario(4)" data-id="4">
-                                <b>Road Accident</b> <small class="d-none d-xl-inline text-muted">collision 6g</small>
+                                <b>Road Accident</b> <small class="d-none d-xl-inline text-muted">collision 1.5 g</small>
                             </button>
                             <button class="btn btn-secondary btn-sm" onclick="stopScenario()" id="btn-stop-scenario" disabled>
                                 Stop
@@ -211,14 +211,14 @@
                         <li><b>City Route</b> &mdash; regular 10-stop route with door openings, passenger boarding, and travel intervals.</li>
                         <li><b>Incident</b> &mdash; emergency event (severity 2&ndash;4) that triggers camera priority boost, recording escalation, and telemetry rate increase.</li>
                         <li><b>Rush Hour</b> &mdash; frequent stops with high passenger load, stressing the counting pipeline and video streams.</li>
-                        <li><b>Road Accident</b> &mdash; collision at ~5:00 triggers the 6g event recorder (black box). The GPS marker blinks red until the scenario ends. Click <b>Report</b> to view acceleration/gyro/speed charts and export an XLSX report. Use <b>Save Video Report</b> to export incident camera clips.</li>
+                        <li><b>Road Accident</b> &mdash; collision at ~5:00 triggers the event recorder (black box). The GPS marker blinks red until the scenario ends. Click <b>Report</b> to view acceleration/gyro/speed charts and export an XLSX report. Use <b>Save Video Report</b> to export incident camera clips.</li>
                     </ul>
                     <p>The Depth Emitter generates a unique centroid trajectory pattern for each scenario, varying the number and speed of virtual passengers to match the expected conditions.</p>
 
                     <h6 class="text-info mt-3">Incident Workflow</h6>
                     <p>When a collision or panic-button event occurs, the system follows a multi-stage incident pipeline:</p>
                     <ol>
-                        <li><b>Collision detection</b> &mdash; the onboard <b>Event Recorder</b> (black box) continuously monitors 3-axis IMU data at 10&nbsp;Hz. When acceleration exceeds the configured threshold (default 4g), the recorder switches from ring-buffer mode to post-capture, saving 2&nbsp;s of pre-trigger and 8&nbsp;s of post-trigger data (IMU, gyroscope, speed, GPS).</li>
+                        <li><b>Collision detection</b> &mdash; the onboard <b>Event Recorder</b> (black box) continuously monitors 3-axis IMU data at 10&nbsp;Hz. When acceleration exceeds the configured threshold (default 1.0&nbsp;g for a collision, 0.6&nbsp;g for hard braking), the recorder switches from ring-buffer mode to post-capture, saving 30&nbsp;s of pre-trigger and 20&nbsp;s of post-trigger data (IMU, gyroscope, speed, GPS).</li>
                         <li><b>Incident report generation</b> &mdash; after post-capture completes, the daemon signals the DRM scenario engine, which spawns <b>incident_report</b> to generate a timestamped CSV report. The Go web server converts this to XLSX with formatted charts.</li>
                         <li><b>Dashboard notification</b> &mdash; the GPS marker blinks red. The Alarm indicator activates in the mobile app header.</li>
                         <li><b>Interactive report</b> &mdash; click <b>Report</b> to view acceleration (g), angular velocity (&deg;/s), and speed (km/h) charts. A red trigger line marks the collision moment.</li>

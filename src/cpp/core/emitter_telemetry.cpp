@@ -411,7 +411,7 @@ static void sensors_thread(double period_sec) {
         // Collision spike: inject real high-g IMU data for event recorder trigger
         // Sustain spike for 10 samples (1s at 10Hz) so daemon reliably catches it
         double override_g = g_scenario_ctx.accel_override_g();
-        if (override_g > 1.0 && g_scenario_ctx.accel_spike_remaining.load() == 0) {
+        if (override_g >= 0.6 && g_scenario_ctx.accel_spike_remaining.load() == 0) {
             std::fprintf(stderr, "[IMU] COLLISION SPIKE: %.1fg — generating 10 samples\n", override_g);
             g_scenario_ctx.accel_spike_g_x100.store((int)(override_g * 100));
             g_scenario_ctx.accel_spike_remaining.store(10);  // 10 samples = 1s
@@ -804,11 +804,10 @@ struct BusSim {
                     incident_timer = 0;
                     incident_spike_done = false;
                 }
-                if (!incident_spike_done) {
-                    g_scenario_ctx.accel_spike_g_x100.store(150);
-                    g_scenario_ctx.accel_spike_remaining.store(10);
-                    incident_spike_done = true;
-                }
+                // No IMU spike here: an on-board incident (a fall, a fight)
+                // is not a collision. Collisions and hard braking come from
+                // the scenario's accel override (see above).
+                incident_spike_done = true;
                 turn_signal = 3;  // hazard
                 in_turn = false;
                 steering_deg = 0;
@@ -981,11 +980,10 @@ struct BusSim {
             incident_timer += dt;
             // Phase 1 (0-2s): collision spike + emergency braking, hazard ON immediately
             if (incident_timer < 2.0) {
-                if (!incident_spike_done) {
-                    g_scenario_ctx.accel_spike_g_x100.store(150);
-                    g_scenario_ctx.accel_spike_remaining.store(10);
-                    incident_spike_done = true;
-                }
+                // No IMU spike here: an on-board incident (a fall, a fight)
+                // is not a collision. Collisions and hard braking come from
+                // the scenario's accel override (see above).
+                incident_spike_done = true;
                 brake_pct = 95;
                 throttle_pct = 0;
                 speed_kph = std::max(0.0, speed_kph - 8.0 * dt * 10);

@@ -19,8 +19,9 @@ target_link_libraries(drm_manager
 
 # Set capabilities after build so drm_manager can access cgroups without sudo
 add_custom_command(TARGET drm_manager POST_BUILD
-    COMMAND sudo setcap cap_dac_override,cap_kill+ep $<TARGET_FILE:drm_manager> 2>/dev/null || true
-    COMMENT "Setting capabilities on drm_manager (requires sudo)"
+    COMMAND sh -c "sudo -n setcap cap_dac_override,cap_kill+ep \"$1\" 2>/dev/null || echo \"note: no capabilities set; run: sudo setcap cap_dac_override,cap_kill+ep $1\"" sh $<TARGET_FILE:drm_manager>
+    COMMENT "Setting capabilities on drm_manager (sudo -n, skipped if a password is needed)"
+    VERBATIM
 )
 
 # drm_ctl — CLI tool for interacting with drm_manager

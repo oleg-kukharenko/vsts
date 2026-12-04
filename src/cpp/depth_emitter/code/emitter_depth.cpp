@@ -51,7 +51,7 @@ int main(int argc, char* argv[]) {
         } else if (std::strcmp(argv[i], "--help") == 0) {
             std::printf("Usage: emitter_depth [--scenario NAME] [--drm-scenario N] [--no-viewer] [--no-shm] [--port N] [--scale N]\n");
             std::printf("Scenarios: rush_hour (route mode), morning_peak, evening_normal, light_traffic, group_boarding\n");
-            std::printf("DRM scenarios: 1=City Route, 2=Incident, 3=Rush Hour (synchronized with DRM dashboard)\n");
+            std::printf("DRM scenarios: 1=City Route, 2=Incident, 3=Rush Hour, 4=Road Accident (synchronized with the DRM page)\n");
             return 0;
         }
     }

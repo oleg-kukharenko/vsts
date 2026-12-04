@@ -131,7 +131,7 @@ event_recorder:
   rollover_deg: 30.0               # roll angle threshold (degrees)
   debounce_ms: 30000               # min time between triggers (ms)
   # Storage: 20 event blocks × ~156 KB = ~3 MB (dedicated area)
-  # Ring buffer: 100 Hz × 32 bytes × 30s = ~94 KB RAM
+  # Ring buffer: 10 Hz samples, 30 s before and 20 s after a trigger
   # Triggers: IMU accel/gyro (primary), CAN speed (secondary)
 
 # =============================================================================

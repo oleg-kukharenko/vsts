@@ -172,7 +172,7 @@ static const scenario_event_t scenario_city[] = {
          "counting - LOW, payment - IDLE"),
 
     /* 0:45 — Braking */
-    CTX(45,  0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(45,  0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 1:00 — Stop 1, doors open */
     CTX(60,  1, 0, 0.0, 1, 0.0,   "Stop #1. Doors open"),
@@ -188,7 +188,7 @@ static const scenario_event_t scenario_city[] = {
     CTX(135, 0, 1, 34.0, 0, 0.0,  "Moving"),
 
     /* 3:30 — Braking */
-    CTX(210, 0, 2, 0.0, 0, 1.8,   "Braking"),
+    CTX(210, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 3:45 — Stop 2 */
     CTX(225, 1, 0, 0.0, 1, 0.0,   "Stop #2. Doors open"),
@@ -204,7 +204,7 @@ static const scenario_event_t scenario_city[] = {
     CTX(285, 0, 1, 30.0, 0, 0.0,  "Moving"),
 
     /* 5:30 — Hard braking */
-    CTX(330, 0, 2, 0.0, 0, 3.0,   "Hard braking (3.0g)"),
+    CTX(330, 0, 2, 0.0, 0, 0.8,   "Hard braking (0.8 g)"),
     PRI2(330,"incident", HI, "pose", HI,
          "incident - HIGH, pose - HIGH"),
 
@@ -217,7 +217,7 @@ static const scenario_event_t scenario_city[] = {
     CTX(360, 0, 1, 33.0, 0, 0.0,  "Moving"),
 
     /* 7:00 — Braking */
-    CTX(420, 0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(420, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 7:15 — Stop 3 */
     CTX(435, 1, 0, 0.0, 1, 0.0,   "Stop #3. Doors open"),
@@ -233,7 +233,7 @@ static const scenario_event_t scenario_city[] = {
     CTX(480, 0, 1, 35.0, 0, 0.0,  "Moving"),
 
     /* 9:00 — Braking */
-    CTX(540, 0, 2, 0.0, 0, 1.2,   "Braking"),
+    CTX(540, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 9:15 — Stop 4 */
     CTX(555, 1, 0, 0.0, 1, 0.0,   "Stop #4. Doors open"),
@@ -267,7 +267,7 @@ static const scenario_event_t scenario_city[] = {
          "Fare evader protocol sent to server"),
 
     /* 11:30 — Braking */
-    CTX(690, 0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(690, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 11:45 — Stop 5 */
     CTX(705, 1, 0, 0.0, 1, 0.0,   "Stop #5. Doors open"),
@@ -283,7 +283,7 @@ static const scenario_event_t scenario_city[] = {
     CTX(765, 0, 1, 29.0, 0, 0.0,  "Moving"),
 
     /* 13:30 — Hard braking */
-    CTX(810, 0, 2, 0.0, 0, 2.5,   "Hard braking (2.5g)"),
+    CTX(810, 0, 2, 0.0, 0, 0.7,   "Hard braking (0.7 g)"),
     PRI2(810,"incident", HI, "pose", HI,
          "incident - HIGH, pose - HIGH"),
 
@@ -296,7 +296,7 @@ static const scenario_event_t scenario_city[] = {
     CTX(840, 0, 1, 33.0, 0, 0.0,  "Moving"),
 
     /* 15:00 — Stop 6 */
-    CTX(900, 0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(900, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(910, 1, 0, 0.0, 1, 0.0,   "Stop #6. Doors open"),
     PRI2(910,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -310,7 +310,7 @@ static const scenario_event_t scenario_city[] = {
     CTX(960, 0, 1, 35.0, 0, 0.0,  "Moving"),
 
     /* 17:00 — Braking */
-    CTX(1020, 0, 2, 0.0, 0, 1.8,  "Braking"),
+    CTX(1020, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 17:15 — Stop 7 */
     CTX(1035, 1, 0, 0.0, 1, 0.0,  "Stop #7. Doors open"),
@@ -326,7 +326,7 @@ static const scenario_event_t scenario_city[] = {
     CTX(1095, 0, 1, 30.0, 0, 0.0, "Moving"),
 
     /* 19:30 — Final braking */
-    CTX(1170, 0, 2, 0.0, 0, 1.2,  "Braking"),
+    CTX(1170, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 19:45 — Terminus */
     CTX(1185, 1, 0, 0.0, 1, 0.0,  "Terminus. Doors open"),
@@ -348,7 +348,7 @@ static const scenario_event_t scenario_incident[] = {
          "counting - LOW, payment - IDLE"),
 
     /* 0:30 — Braking */
-    CTX(30,  0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(30,  0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 0:45 — Stop 1 */
     CTX(45,  1, 0, 0.0, 1, 0.0,   "Bus stop. Doors open"),
@@ -374,7 +374,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(165, 0, 1, 33.0, 0, 0.0,  "Moving"),
 
     /* 3:30 — Stop 2 */
-    CTX(210, 0, 2, 0.0, 0, 1.2,   "Braking"),
+    CTX(210, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(220, 1, 0, 0.0, 1, 0.0,   "Bus stop. Doors open"),
     PRI2(220,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -399,7 +399,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(300, 0, 1, 31.0, 0, 0.0,  "Moving"),
 
     /* 5:30 — Hard braking -> auto incident */
-    CTX(330, 0, 2, 0.0, 0, 4.0,   "Emergency braking (4.0g)"),
+    CTX(330, 0, 2, 0.0, 0, 0.9,   "Emergency braking (0.9 g)"),
     INC(330, 3,  "INCIDENT sev.3: automatic — emergency braking"),
     PRI2(330,"incident", CR, "pose", HI,
          "incident - CRITICAL, pose - HIGH"),
@@ -414,7 +414,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(360, 0, 1, 34.0, 0, 0.0,  "Moving"),
 
     /* 6:30 — Stop 3 */
-    CTX(390, 0, 2, 0.0, 0, 1.0,   "Braking"),
+    CTX(390, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(400, 1, 0, 0.0, 1, 0.0,   "Bus stop. Doors open"),
     PRI2(400,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -428,7 +428,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(435, 0, 1, 29.0, 0, 0.0,  "Moving"),
 
     /* 8:00 — Stop 4 */
-    CTX(480, 0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(480, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(490, 1, 0, 0.0, 1, 0.0,   "Bus stop. Doors open"),
     PRI2(490,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -457,7 +457,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(600, 0, 1, 35.0, 0, 0.0,  "Moving"),
 
     /* 10:30 — Stop 5 */
-    CTX(630, 0, 2, 0.0, 0, 1.0,   "Braking"),
+    CTX(630, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(640, 1, 0, 0.0, 1, 0.0,   "Bus stop. Doors open"),
     PRI2(640,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -471,7 +471,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(675, 0, 1, 32.0, 0, 0.0,  "Moving"),
 
     /* 12:00 — Braking */
-    CTX(720, 0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(720, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 12:15 — Stop 6 */
     CTX(735, 1, 0, 0.0, 1, 0.0,   "Bus stop. Doors open"),
@@ -498,7 +498,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(810, 0, 1, 27.0, 0, 0.0,  "Moving"),
 
     /* 14:00 — Hard braking */
-    CTX(840, 0, 2, 0.0, 0, 3.0,   "Hard braking (3.0g)"),
+    CTX(840, 0, 2, 0.0, 0, 0.8,   "Hard braking (0.8 g)"),
     PRI2(840,"incident", HI, "pose", HI,
          "incident - HIGH, pose - HIGH"),
 
@@ -508,7 +508,7 @@ static const scenario_event_t scenario_incident[] = {
          "incident - IDLE, pose - MEDIUM"),
 
     /* 14:30 — Stop 7 */
-    CTX(870, 0, 2, 0.0, 0, 1.0,   "Braking"),
+    CTX(870, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(880, 1, 0, 0.0, 1, 0.0,   "Bus stop. Doors open"),
     PRI2(880,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -522,7 +522,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(915, 0, 1, 33.0, 0, 0.0,  "Moving"),
 
     /* 16:00 — Stop 8 */
-    CTX(960, 0, 2, 0.0, 0, 1.2,   "Braking"),
+    CTX(960, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(970, 1, 0, 0.0, 1, 0.0,   "Bus stop. Doors open"),
     PRI2(970,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -546,7 +546,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(1035, 0, 1, 35.0, 0, 0.0, "Moving"),
 
     /* 18:00 — Stop 9 */
-    CTX(1080, 0, 2, 0.0, 0, 1.0,  "Braking"),
+    CTX(1080, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(1090, 1, 0, 0.0, 1, 0.0,  "Bus stop. Doors open"),
     PRI2(1090,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -560,7 +560,7 @@ static const scenario_event_t scenario_incident[] = {
     CTX(1140, 0, 1, 29.0, 0, 0.0, "Moving"),
 
     /* 19:30 — Braking */
-    CTX(1170, 0, 2, 0.0, 0, 1.2,  "Braking"),
+    CTX(1170, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 19:45 — Terminus */
     CTX(1185, 1, 0, 0.0, 1, 0.0,  "Terminus. Doors open"),
@@ -590,7 +590,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(60,  0, 1, 27.0, 0, 0.0,  "Moving (traffic jam)"),
 
     /* 1:30 — Braking */
-    CTX(90,  0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(90,  0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 1:45 — Stop 1 */
     CTX(105, 1, 0, 0.0, 1, 0.0,   "Stop #1. Doors open"),
@@ -606,7 +606,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(150, 0, 1, 29.0, 0, 0.0,  "Moving"),
 
     /* 3:00 — Braking */
-    CTX(180, 0, 2, 0.0, 0, 1.2,   "Braking"),
+    CTX(180, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 3:15 — Stop 2 */
     CTX(195, 1, 0, 0.0, 1, 0.0,   "Stop #2. Doors open"),
@@ -631,7 +631,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(255, 0, 1, 30.0, 0, 0.0,  "Moving"),
 
     /* 4:45 — Hard braking */
-    CTX(285, 0, 2, 0.0, 0, 3.0,   "Hard braking (3.0g)"),
+    CTX(285, 0, 2, 0.0, 0, 0.8,   "Hard braking (0.8 g)"),
     PRI2(285,"incident", HI, "pose", HI,
          "incident - HIGH, pose - HIGH"),
 
@@ -641,7 +641,7 @@ static const scenario_event_t scenario_rush[] = {
          "incident - IDLE, pose - MEDIUM"),
 
     /* 5:00 — Stop 3 */
-    CTX(300, 0, 2, 0.0, 0, 1.0,   "Braking"),
+    CTX(300, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(310, 1, 0, 0.0, 1, 0.0,   "Stop #3. Doors open"),
     PRI2(310,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -655,7 +655,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(345, 0, 1, 31.0, 0, 0.0,  "Moving"),
 
     /* 6:15 — Braking */
-    CTX(375, 0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(375, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 6:30 — Stop 4 */
     CTX(390, 1, 0, 0.0, 1, 0.0,   "Stop #4. Doors open"),
@@ -671,7 +671,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(435, 0, 1, 28.0, 0, 0.0,  "Moving"),
 
     /* 7:30 — Braking */
-    CTX(450, 0, 2, 0.0, 0, 1.0,   "Braking"),
+    CTX(450, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 7:45 — Stop 5 */
     CTX(465, 1, 0, 0.0, 1, 0.0,   "Stop #5. Doors open"),
@@ -697,7 +697,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(525, 0, 1, 27.0, 0, 0.0,  "Moving"),
 
     /* 9:00 — Braking */
-    CTX(540, 0, 2, 0.0, 0, 1.2,   "Braking"),
+    CTX(540, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 9:15 — Stop 6 */
     CTX(555, 1, 0, 0.0, 1, 0.0,   "Stop #6. Doors open"),
@@ -713,7 +713,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(600, 0, 1, 30.0, 0, 0.0,  "Moving"),
 
     /* 10:30 — Hard braking */
-    CTX(630, 0, 2, 0.0, 0, 2.5,   "Hard braking (2.5g)"),
+    CTX(630, 0, 2, 0.0, 0, 0.7,   "Hard braking (0.7 g)"),
     PRI2(630,"incident", HI, "pose", HI,
          "incident - HIGH, pose - HIGH"),
 
@@ -723,7 +723,7 @@ static const scenario_event_t scenario_rush[] = {
          "incident - IDLE, pose - MEDIUM"),
 
     /* 10:45 — Stop 7 */
-    CTX(645, 0, 2, 0.0, 0, 1.0,   "Braking"),
+    CTX(645, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(655, 1, 0, 0.0, 1, 0.0,   "Stop #7. Doors open"),
     PRI2(655,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -737,7 +737,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(690, 0, 1, 32.0, 0, 0.0,  "Moving"),
 
     /* 12:00 — Stop 8 */
-    CTX(720, 0, 2, 0.0, 0, 1.2,   "Braking"),
+    CTX(720, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(730, 1, 0, 0.0, 1, 0.0,   "Stop #8. Doors open"),
     PRI2(730,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -759,7 +759,7 @@ static const scenario_event_t scenario_rush[] = {
          "Fare evader protocol sent to server"),
 
     /* 13:15 — Braking */
-    CTX(795, 0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(795, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 13:30 — Stop 9 */
     CTX(810, 1, 0, 0.0, 1, 0.0,   "Stop #9. Doors open"),
@@ -785,7 +785,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(885, 0, 1, 33.0, 0, 0.0,  "Moving"),
 
     /* 15:15 — Stop 10 */
-    CTX(915, 0, 2, 0.0, 0, 1.0,   "Braking"),
+    CTX(915, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(925, 1, 0, 0.0, 1, 0.0,   "Stop #10. Doors open"),
     PRI2(925,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -799,7 +799,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(960, 0, 1, 35.0, 0, 0.0,  "Moving"),
 
     /* 16:30 — Stop 11 */
-    CTX(990, 0, 2, 0.0, 0, 1.0,   "Braking"),
+    CTX(990, 0, 2, 0.0, 0, 0.3,   "Braking"),
     CTX(1000,1, 0, 0.0, 1, 0.0,   "Stop #11. Doors open"),
     PRI2(1000,"counting", HI, "payment", HI,
          "counting - HIGH, payment - HIGH"),
@@ -813,7 +813,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(1035, 0, 1, 34.0, 0, 0.0, "Moving (traffic easing)"),
 
     /* 17:45 — Braking */
-    CTX(1065, 0, 2, 0.0, 0, 1.2,  "Braking"),
+    CTX(1065, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 18:00 — Stop 12 */
     CTX(1080, 1, 0, 0.0, 1, 0.0,  "Stop #12. Doors open"),
@@ -829,7 +829,7 @@ static const scenario_event_t scenario_rush[] = {
     CTX(1125, 0, 1, 30.0, 0, 0.0, "Moving"),
 
     /* 19:15 — Braking */
-    CTX(1155, 0, 2, 0.0, 0, 1.0,  "Braking"),
+    CTX(1155, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 19:30 — Terminus */
     CTX(1170, 1, 0, 0.0, 1, 0.0,  "Terminus. Doors open"),
@@ -853,7 +853,7 @@ static const scenario_event_t scenario_accident[] = {
          "counting - LOW, payment - IDLE"),
 
     /* 0:45 — Braking */
-    CTX(45,  0, 2, 0.0, 0, 1.5,   "Braking"),
+    CTX(45,  0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 1:00 — Stop 1, doors open */
     CTX(60,  1, 0, 0.0, 1, 0.0,   "Stop #1. Doors open"),
@@ -869,7 +869,7 @@ static const scenario_event_t scenario_accident[] = {
     CTX(120, 0, 1, 38.0, 0, 0.0,  "Moving"),
 
     /* 2:45 — Braking */
-    CTX(165, 0, 2, 0.0, 0, 1.2,   "Braking"),
+    CTX(165, 0, 2, 0.0, 0, 0.3,   "Braking"),
 
     /* 3:00 — Stop 2, doors open */
     CTX(180, 1, 0, 0.0, 1, 0.0,   "Stop #2. Doors open"),
@@ -988,12 +988,13 @@ static void execute_event(drm_scenario_engine_t *eng,
         eng->current_motion = ev->motion;
         eng->current_doors = ev->doors;
         eng->current_at_stop = ev->at_stop;
-        /* High-g events (collisions, >3g) inject an accel override spike
-           that the emitter reads to generate a real IMU spike for the daemon.
-           Normal braking accel is computed from speed delta in tick(). */
-        if (ev->accel_g > 0.8f) {
+        /* Hard braking (>= 0.6 g) and collisions inject an accel override
+           that the emitter turns into a real IMU spike for the event
+           recorder (thresholds: 0.6 g braking, 1.0 g collision). Normal
+           braking is computed from the speed change in tick(). */
+        if (ev->accel_g >= 0.6f) {
             eng->accel_override_g = ev->accel_g;
-            eng->accel_override_ticks = 20;  /* keep for 20 ticks (~2s at 100ms tick) */
+            eng->accel_override_until_ms = now_ms_mono() + 2000;  /* keep for 2 s */
         }
         if (ev->log_msg && pub)
             drm_mqtt_publish_log(pub, ev->log_msg);
@@ -1329,8 +1330,14 @@ static void spawn_incident_report(drm_scenario_engine_t *eng) {
     pid_t pid = fork();
     if (pid == 0) {
         /* Child: exec incident_report with retries for event data */
+        /* Next to the exports the dashboard lists: $EXPORT_LOCAL_DIR on a
+           single machine, ./exports otherwise. */
+        char out_dir[512];
+        const char *base = getenv("EXPORT_LOCAL_DIR");
+        snprintf(out_dir, sizeof(out_dir), "%s/incident_reports",
+                 (base && base[0]) ? base : "exports");
         execl(eng->report_path, "incident_report",
-              "--output-dir", "exports/incident_reports",
+              "--output-dir", out_dir,
               "--retries", "30",  /* wait up to 30s for event data */
               (char *)NULL);
         fprintf(stderr, "[ERROR] Failed to exec %s: %m\n", eng->report_path);
@@ -1417,10 +1424,11 @@ void scenario_engine_start(drm_scenario_engine_t *eng, int scenario_id) {
     eng->next_event_idx = 0;
     eng->running = 1;
     eng->report_spawned = 0;
-    eng->report_spawn_delay = 0;
+    eng->report_spawn_at_ms = 0;
+    eng->last_tick_ms = 0;
     eng->accident_triggered = 0;
     eng->accel_override_g = 0.0f;
-    eng->accel_override_ticks = 0;
+    eng->accel_override_until_ms = 0;
 
     drm_mqtt_publisher_t *pub = (drm_mqtt_publisher_t *)eng->mqtt_pub;
     if (pub) {
@@ -1479,7 +1487,8 @@ void scenario_engine_stop_ex(drm_scenario_engine_t *eng, int remove_context) {
     eng->next_event_idx = 0;
     eng->accident_triggered = 0;
     eng->accel_override_g = 0.0f;
-    eng->report_spawn_delay = 0;
+    eng->report_spawn_at_ms = 0;
+    eng->last_tick_ms = 0;
 
     if (remove_context) {
         /* Remove bus context file — emitter returns to free-running */
@@ -1540,9 +1549,12 @@ void scenario_engine_tick(drm_scenario_engine_t *eng) {
         eng->next_event_idx++;
     }
 
-    /* ── Smooth speed interpolation (every tick = 500ms) ───────────── */
+    /* ── Smooth speed interpolation, using the real tick interval ─── */
     {
-        const float dt = 0.5f;  /* tick interval in seconds */
+        uint64_t tnow = now_ms_mono();
+        float dt = eng->last_tick_ms ? (float)(tnow - eng->last_tick_ms) / 1000.0f : 0.1f;
+        if (dt > 1.0f) dt = 1.0f;
+        eng->last_tick_ms = tnow;
         float spd = eng->current_speed;
         float target = eng->target_speed;
 
@@ -1615,28 +1627,25 @@ void scenario_engine_tick(drm_scenario_engine_t *eng) {
             }
         }
 
-        /* Keep accel override active for 20 ticks (~2s at 100ms tick) so emitter
-           reliably reads it (emitter polls bus_context.json every 200ms). */
+        /* Keep the accel override for 2 s so the emitter reliably reads it
+           (it polls bus_context.json every 200 ms). */
         if (eng->accel_override_g > 0.0f) {
             eng->accident_triggered = 1;
-            if (eng->accel_override_ticks > 0) {
-                eng->accel_override_ticks--;
-            }
-            if (eng->accel_override_ticks == 0) {
-                eng->accel_override_g = 0.0f;  /* clear after countdown */
-                /* Start delayed spawn: wait 50 ticks (25s) for event recorder
-                   to finish post-recording (20s) before reading event data */
-                if (!eng->report_spawned) {
-                    eng->report_spawn_delay = 50;
+            if (now_ms_mono() >= eng->accel_override_until_ms) {
+                eng->accel_override_g = 0.0f;
+                /* Spawn the report 25 s later, when the event recorder has
+                   finished its 20 s post-trigger recording. */
+                if (!eng->report_spawned && eng->report_spawn_at_ms == 0) {
+                    eng->report_spawn_at_ms = now_ms_mono() + 25000;
                 }
             }
         }
     }
 
     /* Delayed incident_report spawn (waits for post-recording to finish) */
-    if (eng->report_spawn_delay > 0) {
-        eng->report_spawn_delay--;
-        if (eng->report_spawn_delay == 0 && !eng->report_spawned) {
+    if (eng->report_spawn_at_ms && now_ms_mono() >= eng->report_spawn_at_ms) {
+        eng->report_spawn_at_ms = 0;
+        if (!eng->report_spawned) {
             spawn_incident_report(eng);
         }
     }

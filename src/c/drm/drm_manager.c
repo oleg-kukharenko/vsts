@@ -70,22 +70,25 @@ void drm_init_default_profiles(drm_resource_profile_t profiles[PROC_PRIO_COUNT])
         .cpu_weight = 10, .memory_max = 209715200  /* 200 MB */
     };
 
-    /* BACKGROUND: residual budget */
+    /* BACKGROUND: residual budget.
+     * Memory is a soft limit (memory.high). Above it the kernel reclaims
+     * continuously, which nearly stops the group; the export of 720p video
+     * needs about 1 GB, so the lower levels limit CPU, not memory. */
     profiles[PROC_PRIO_BACKGROUND] = (drm_resource_profile_t){
         .cpu_quota_us = 50000, .cpu_period_us = period,
-        .cpu_weight = 20, .memory_max = 536870912  /* 512 MB */
+        .cpu_weight = 20, .memory_max = 1610612736  /* 1.5 GB */
     };
 
     /* LOW */
     profiles[PROC_PRIO_LOW] = (drm_resource_profile_t){
         .cpu_quota_us = 50000, .cpu_period_us = period,
-        .cpu_weight = 50, .memory_max = 536870912  /* 512 MB */
+        .cpu_weight = 50, .memory_max = 1610612736  /* 1.5 GB */
     };
 
     /* MEDIUM */
     profiles[PROC_PRIO_MEDIUM] = (drm_resource_profile_t){
         .cpu_quota_us = 100000, .cpu_period_us = period,
-        .cpu_weight = 100, .memory_max = 1073741824  /* 1 GB */
+        .cpu_weight = 100, .memory_max = 1610612736  /* 1.5 GB */
     };
 
     /* HIGH */
@@ -223,6 +226,15 @@ static uint8_t handle_register(drm_state_t *state,
         p->target_priority = req->initial_priority;
         p->manual_priority = req->initial_priority;
         p->auto_throttled = 0;
+        /* A simulated entry (pid 0) may be taken over by the real process:
+         * make sure its scope exists, move the PID in, and force the limits
+         * to be written again on the next pass. */
+        if (req->pid > 0) {
+            drm_cgroup_create_scope(req->name);
+            drm_cgroup_add_pid(req->name, (pid_t)req->pid);
+            p->current_priority = (req->initial_priority == PROC_PRIO_FROZEN)
+                                      ? PROC_PRIO_IDLE : PROC_PRIO_FROZEN;
+        }
         drm_log("re-registered '%s' pid=%d prio=%s",
                 p->name, req->pid,
                 drm_priority_name(req->initial_priority));
