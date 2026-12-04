@@ -142,8 +142,14 @@ fi
 # ---------------------------------------------------------------- privileges
 step "Privileged setup ($(elapsed))"
 if ! ip link show vcan0 >/dev/null 2>&1; then
-    as_root "load the vcan module (virtual CAN bus for the J1939 emulator)" modprobe vcan
-    as_root "create the vcan0 interface" ip link add dev vcan0 type vcan
+    # The module may already be loaded (always the case in a container, which
+    # cannot load modules itself); load it only if creating vcan0 fails.
+    if ! as_root "create the vcan0 interface (virtual CAN bus for the J1939 emulator)" \
+            ip link add dev vcan0 type vcan 2>/dev/null; then
+        as_root "load the vcan kernel module" modprobe vcan \
+            || die "cannot load vcan; on cloud kernels: sudo apt install linux-modules-extra-\$(uname -r)"
+        as_root "create the vcan0 interface" ip link add dev vcan0 type vcan
+    fi
 fi
 ip link show vcan0 | grep -q ',UP' || as_root "bring vcan0 up" ip link set vcan0 up
 if ! getcap build/drm_manager 2>/dev/null | grep -q cap_kill; then
