@@ -121,7 +121,15 @@ func main() {
 		}
 		proxy := httputil.NewSingleHostReverseProxy(target)
 		proxy.FlushInterval = -1
-		mux.Handle("GET /telemetry/ws", proxy) // WebSocket upgrade is a GET
+		// WebSocket upgrade is a GET. The server's read and write timeouts
+		// stay on the connection after the upgrade and would cut the MQTT
+		// session after 15 s; clear them for this route.
+		mux.Handle("GET /telemetry/ws", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rc := http.NewResponseController(w)
+			_ = rc.SetReadDeadline(time.Time{})
+			_ = rc.SetWriteDeadline(time.Time{})
+			proxy.ServeHTTP(w, r)
+		}))
 		log.Printf("Proxying /telemetry/ws to %s", *mqttWS)
 	}
 
