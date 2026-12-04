@@ -1,5 +1,7 @@
 # VSTS — on-board telemetry and video recorder for city buses
 
+[![CI](https://github.com/oleg-kukharenko/vsts/actions/workflows/ci.yml/badge.svg)](https://github.com/oleg-kukharenko/vsts/actions/workflows/ci.yml)
+
 VSTS (Vehicle Smart Telemetry System) records up to 20 camera streams, GPS,
 an IMU, J1939 CAN data and audio on a bus, onto a raw block device with a
 shared 10 ms timeline, and exports any time range as one video file with the
