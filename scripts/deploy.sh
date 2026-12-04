@@ -230,7 +230,6 @@ ssh "$VPS_REMOTE" 'chmod +x /var/www/telemetry-go/telemetry_web_server'
 
 # static
 scp -q "$GO_DIR"/static/index.html "$VPS_REMOTE:/var/www/telemetry-go/static/index.html"
-scp -q "$GO_DIR"/static/drm.html   "$VPS_REMOTE:/var/www/telemetry-go/static/drm.html"
 scp -q "$GO_DIR"/static/css/dashboard.css "$VPS_REMOTE:/var/www/telemetry-go/static/css/"
 scp -q "$GO_DIR"/static/js/dashboard.js   "$VPS_REMOTE:/var/www/telemetry-go/static/js/"
 scp -q "$GO_DIR"/static/js/drm.js         "$VPS_REMOTE:/var/www/telemetry-go/static/js/"

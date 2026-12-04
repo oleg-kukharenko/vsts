@@ -23,20 +23,20 @@ const PROCESS_COLORS = {
 };
 
 const PROCESS_DESC = {
-    daemon:      "Recording 30 IP cameras H.265",
+    daemon:      "Recorder: cameras, GPS, CAN, IMU, audio",
     counting:    "Passenger counting (PoC depth)",
-    payment:     "Fare + classification (ResNet50)",
-    incident:    "Incident analysis (HRNet)",
-    pose:        "Pose monitoring (YOLOv8-pose)",
-    export:      "Video export (FFmpeg VAAPI)",
+    payment:     "Fare check, ResNet50 (simulated budget)",
+    incident:    "Incident analysis, HRNet (simulated budget)",
+    pose:        "Pose monitoring, YOLOv8-pose (simulated budget)",
+    export:      "Video export (FFmpeg)",
     emitter:     "Telemetry emitter (GPS/CAN/IMU)",
-    video_emu:   "30 camera streams (PoC)",
+    video_emu:   "Camera emulator (RTSP)",
     depth_emu:   "Depth emitter (passenger blobs)",
-    test_client: "Daemon telemetry client",
+    test_client: "Daemon status monitor",
     drm:         "Resource manager (DRM)",
     mqtt:        "MQTT bridge + DRM scenarios",
     report:      "Report generation",
-    system:      "Ubuntu OS (kernel, systemd, ssh...)",
+    system:      "Operating system and other processes",
 };
 
 const PRIO_BADGES = {

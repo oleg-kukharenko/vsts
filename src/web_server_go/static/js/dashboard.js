@@ -1358,6 +1358,25 @@ function initDropdowns() {
         busMenu.appendChild(li);
     });
 
+    // Preselect from the URL, e.g. /?operator=Example%20Transit&bus=DEMO-001
+    // (scripts/demo.sh prints such a link).
+    var params = new URLSearchParams(window.location.search);
+    var wantBus = params.get("bus");
+    var wantOp = params.get("operator");
+    ALL_BUS_IDS.forEach(function(b) {
+        if (wantBus && b.id === wantBus && b.active) {
+            selectedBusId = b.id;
+            document.getElementById("bus-dropdown").innerHTML = 'Bus ID: <b>' + b.id + '</b>';
+        }
+    });
+    document.querySelectorAll(".op-item").forEach(function(el) {
+        if (wantOp && el.dataset.op === wantOp && !el.classList.contains("op-inactive")) {
+            selectedOperator = wantOp;
+            document.getElementById("operator-dropdown").innerHTML = 'Operator: <b>' + wantOp + '</b>';
+        }
+    });
+    checkFleetReady();
+
     // Operator dropdown click handlers
     document.querySelectorAll(".op-item").forEach(function(el) {
         el.addEventListener("click", function(e) {

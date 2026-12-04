@@ -81,7 +81,7 @@ func main() {
 
 	h := handlers.New(*exportsDir, *staticDir, fmtPwd)
 	mux.HandleFunc("GET /", h.Index)
-	mux.HandleFunc("GET /drm", h.DrmMonitor)
+	mux.Handle("GET /drm", http.RedirectHandler("/", http.StatusMovedPermanently)) // the monitor is a tab of the dashboard
 	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, *staticDir+"/robots.txt")
 	})

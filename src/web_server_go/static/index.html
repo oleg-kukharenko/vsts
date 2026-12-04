@@ -817,77 +817,55 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body" style="font-size:1.35rem;line-height:1.7;padding:24px 32px">
-                    <p><b>VSTS (Video Surveillance and Telemetry System)</b> is a real-time telemetry and video surveillance platform designed for public transport. It collects GPS, IMU, passenger counting, camera feeds, and system health data from onboard hardware and streams it to this dashboard via MQTT.</p>
+                    <p><b>VSTS</b> (Vehicle Smart Telemetry System) records camera video, GPS, IMU, J1939 CAN data and audio on a vehicle, and shows them here live over MQTT. This installation runs with emulated sources.</p>
 
                     <h6 class="text-info mt-3">Operator &amp; Bus Selection</h6>
-                    <p>Use the <b>Operator</b> and <b>Bus ID</b> dropdown buttons in the header bar to select the fleet operator and vehicle. Currently only <b>Example Transit / DEMO-001</b> is active (connected to the demo stand). Other operators and buses are shown as inactive placeholders for future fleet expansion.</p>
+                    <p>Choose the operator and the bus in the header. Only <b>Example Transit / DEMO-001</b> is connected; the other entries are placeholders. A link can preselect them: <code>/?operator=Example%20Transit&amp;bus=DEMO-001</code>.</p>
 
                     <h6 class="text-info mt-3">Starting / Stopping the System</h6>
-                    <p>Use the <b>Start</b> / <b>Stop</b> buttons in the header bar. Starting launches onboard processes in dependency order: emitters &rarr; daemon &rarr; DRM manager &amp; MQTT export. The button shows <b>Waiting&hellip;</b> during the operation and restores after the process log overlay closes. Stopping kills all processes and cleans up sockets, locks, and DRM state files. The <b>Started/Stopped</b> indicator and <b>Active Processes</b> counter in the header show the current state. SSH commands are verified against the expected hostname to prevent accidental execution on the wrong machine.</p>
+                    <p><b>Start</b> launches the recorder's processes in order: emulators, then the recorder daemon, then the resource manager and the MQTT bridge. <b>Stop</b> stops them. The commands run on the recorder over SSH, or locally on a single-machine installation.</p>
 
-                    <h6 class="text-info mt-3">Data Emitters</h6>
-                    <p>Emitters are onboard services that generate and publish real-time data streams via the daemon:</p>
+                    <h6 class="text-info mt-3">Emulated Sources</h6>
                     <ul>
-                        <li><b>Video Emitter</b> &mdash; emulates up to 30 IP cameras, streaming H.264/H.265 video via RTP to the daemon&rsquo;s TCP ports (8554&ndash;8583). The daemon receives and records the data.</li>
-                        <li><b>Telemetry Emitter</b> &mdash; generates synchronized telemetry data: GPS (UBX-NAV-PVT to FIFO, 10&nbsp;Hz) is the master clock &mdash; CAN bus signals (speed, RPM, throttle, brake, steering, doors, turn signals) and sensor data (IMU, temperature, humidity, CO2) all derive from GPS speed and heading. Turn signals activate automatically when steering exceeds &plusmn;10&deg;. Hazard lights activate only during incident events, not at regular stops.</li>
-                        <li><b>Depth Emitter</b> &mdash; simulates an overhead Intel RealSense D457 depth camera at 640&times;480 @ 15&nbsp;fps and streams depth frames to the passenger counter over TCP.</li>
-                        <li><b>System Monitor</b> &mdash; reports CPU, RAM, disk, temperature, and network metrics for the health panel.</li>
+                        <li><b>Camera emulator</b> &mdash; one RTSP server per camera (port 8554 for camera 1, 8555 for camera 2, &hellip;) looping a generated H.264 or H.265 clip. The recorder pulls each stream over RTSP/TCP.</li>
+                        <li><b>Telemetry emulator</b> &mdash; GPS (UBX, 10&nbsp;Hz) along a route, J1939 CAN frames on <code>vcan0</code> (speed, RPM, throttle, brake, fuel, temperatures, steering, turn signals, doors), IMU and environment sensors, cellular signal.</li>
+                        <li><b>Depth emulator</b> &mdash; a synthetic overhead depth camera (640&times;480, 15&nbsp;fps) with passengers, sensor noise and ground truth, for the passenger counter.</li>
                     </ul>
+
+                    <h6 class="text-info mt-3">Recording</h6>
+                    <p>The recorder stamps every stream with its own clock when the data arrives and writes it to a dedicated raw device: video, telemetry and audio rings, a 10&nbsp;ms timeline that records for every stream whether a slot has data, is a gap (expected but missing) or was not recorded, and an index saved in three rotating checkpoints. Up to 20 cameras are configured.</p>
+                    <p>Each camera tile shows whether the camera is recording; clicking it switches the emulated camera on or off.</p>
 
                     <h6 class="text-info mt-3">Passenger Counter</h6>
-                    <p>Uses a depth camera (D457) mounted above the door. The pipeline: depth frames &rarr; foreground segmentation &rarr; blob detection (Union-Find) &rarr; centroid tracking (greedy matching + EMA smoothing) &rarr; line-crossing detection (hysteresis). IN/OUT counts and salon occupancy are displayed in the Telemetry tab and on the map popup.</p>
-                    <p>In demo mode the counter reads a synthesized depth stream from the <b>Depth Emitter</b>, which generates centroid trajectories on a virtual Intel D435 camera. The stream uses the native <b>Z16</b> pixel format (16-bit depth per pixel), fully matching the real sensor data format.</p>
-
-                    <h6 class="text-info mt-3">Counting View</h6>
-                    <p>The <b>Counting view</b> button (blue, in the context card footer) opens a real-time canvas visualization of the passenger counting pipeline. It shows blobs (detected passengers) moving through a horizontal crossing line. Blobs entering from the top cross the line downward (IN), from the bottom upward (OUT). Each blob has a unique ID and color trail. The visualization is driven by MQTT <code>counting/state</code> data: new IN/OUT events spawn animated blobs, and <code>blob_count</code> maintains background hover blobs near the line. Closing the panel (via the &times; button or the <b>Close window</b> toggle) stops the animation loop. When the counting view is active, the counting process resource usage reflects the additional GPU/CPU overhead of the visualization renderer.</p>
-
-                    <h6 class="text-info mt-3">Camera Surveillance</h6>
-                    <p>Up to 30 IP cameras stream H.264/H.265 video. The Video Emitter sends <b>RTP packets</b> to the Video Surveillance Daemon&rsquo;s TCP ports (8554&ndash;8583). The daemon writes to <b>RAW storage on an unformatted block device</b> &mdash; all data areas (video, audio, telemetry) operate as ring buffers that automatically overwrite the oldest data when full. Each packet is indexed with <b>triple-redundant index tables</b> (A/B/C checkpoint). The <b>Timeline (TL)</b> maintains a bitwise data-presence map at 10&nbsp;ms granularity for fast random-access retrieval.</p>
-                    <p>Each camera indicator shows a live snapshot updated every few seconds. Clicking a camera toggles the corresponding video stream on the emitter. Cameras can be enabled/disabled individually or all at once via the <b>Cameras</b> panel.</p>
+                    <p>Pipeline: depth band foreground &rarr; blobs (union-find) &rarr; tracking (nearest neighbour, smoothing) &rarr; crossing of the door line. It runs while the doors are open and compares its counts with the emulator's ground truth; the accuracy is shown live. It has only been tested on synthetic data.</p>
 
                     <h6 class="text-info mt-3">DRM &mdash; Dynamic Resource Manager</h6>
-                    <p>DRM is a dynamic resource manager that distributes system resources between onboard processes based on their priority according to system event triggers: vehicle stop/movement, door open/close, incident detection, driver panic button, etc. The maximum system load is maintained at <b>7.5 out of 8 CPU cores</b>, leaving headroom for the OS and critical services.</p>
-                    <p>DRM manages two types of processes:</p>
+                    <p>Each process has one of eight priorities (Frozen &hellip; Always on), enforced with Linux cgroups v2: CPU quota and weight, a soft memory limit, or freeze. Recording and the uplink are always on; counting and payment rise when the doors open; incident analysis rises during an incident; exports run in the background.</p>
                     <ul>
-                        <li><b>Real processes</b> &mdash; actual running services (Video Surveillance Daemon, video/telemetry/depth emitters, passenger counter, MQTT export). Their CPU and memory usage is measured directly from the OS.</li>
-                        <li><b>Virtual processes</b> &mdash; placeholders for external or planned services that are not managed by DRM directly. Resources are allocated to virtual processes according to their <b>estimated consumption</b>, ensuring accurate budget accounting even when the process runs outside DRM supervision.</li>
+                        <li><b>Real processes</b> &mdash; the recorder, emulators, MQTT bridge, passenger counter, exports; their CPU and memory are measured.</li>
+                        <li><b>Virtual processes</b> &mdash; payment, pose and incident analysis stand for machine-learning workloads that are not part of this demo. Their CPU, memory and GPU figures are budgets per priority, not measurements.</li>
                     </ul>
-                    <p>The <b>DRM Monitor</b> tab shows all processes (real and virtual) with CPU/memory usage, uptime, and restart counts.</p>
 
                     <h6 class="text-info mt-3">DRM Scenarios</h6>
-                    <p>Scenario buttons simulate real-world events to test resource reallocation. Each scenario runs for 20 minutes with a progress bar. The <b>Stop</b> button cancels the active scenario.</p>
+                    <p>Each scenario is a scripted 20-minute timeline of stops, door events, braking and incidents that changes priorities. <b>Stop</b> ends it.</p>
                     <ul>
-                        <li><b>City Route</b> &mdash; regular 10-stop route with door openings, passenger boarding, and travel intervals.</li>
-                        <li><b>Incident</b> &mdash; emergency event (severity 2&ndash;4) that triggers camera priority boost, recording escalation, and telemetry rate increase.</li>
-                        <li><b>Rush Hour</b> &mdash; frequent stops with high passenger load, stressing the counting pipeline and video streams.</li>
-                        <li><b>Road Accident</b> &mdash; collision at ~5:00 triggers the 1.5g event recorder (black box). The GPS marker blinks red until the scenario ends. Click <b>Report</b> to view acceleration/gyro/speed charts and export an XLSX report. Use <b>Save Video Report</b> in the modal to export incident camera clips to the <b>Incident Videos</b> table.</li>
+                        <li><b>City Route</b> &mdash; regular stops with doors opening and closing, two hard brakings, one incident.</li>
+                        <li><b>Incident</b> &mdash; several on-board incidents (severity 2&ndash;4) with panic button presses and resolution.</li>
+                        <li><b>Rush Hour</b> &mdash; frequent stops and many passengers.</li>
+                        <li><b>Road Accident</b> &mdash; a 1.5&nbsp;g frontal collision at about 5:00 triggers the black box; the vehicle stops, an incident report is generated, and the map marker blinks red.</li>
                     </ul>
-                    <p>The <b>Incident Reports</b> and <b>Incident Videos</b> tables (right of the context card) show saved event data. Reports are XLSX spreadsheets with acceleration charts; videos are MKV clips from selected cameras around the collision time.</p>
-                    <p>The Depth Emitter generates a unique centroid trajectory pattern for each scenario, varying the number and speed of virtual passengers to match the expected conditions.</p>
 
-                    <h6 class="text-info mt-3">Incident Workflow</h6>
-                    <p>When a collision or panic-button event occurs, the system follows a multi-stage incident pipeline:</p>
-                    <ol>
-                        <li><b>Collision detection</b> &mdash; the onboard <b>Event Recorder</b> (black box) continuously monitors 3-axis accelerometer and gyroscope data at 10&nbsp;Hz. Five trigger types are supported: hard braking (0.6g), collision (1.0g), hard acceleration (0.6g), rollover (30&deg;), and manual. When triggered, the recorder saves <b>30&nbsp;s of pre-trigger</b> and <b>20&nbsp;s of post-trigger</b> data (accel XYZ, gyro XYZ, speed, timestamp) &mdash; 50&nbsp;s total per event. Up to 20 events are stored in a circular buffer (~320&nbsp;KB). Minimum 30&nbsp;s debounce between triggers.</li>
-                        <li><b>Incident report generation</b> &mdash; after post-capture completes, the daemon signals the DRM scenario engine, which spawns <b>incident_report</b> to generate a timestamped CSV report from the recorded event block. The Go web server converts this to an XLSX spreadsheet with formatted acceleration/speed charts.</li>
-                        <li><b>Dashboard notification</b> &mdash; the GPS marker blinks <span style="color:#dc3545">red</span> on the map. The <b>Alarm</b> indicator in the header bar activates (blinking red dot in the mobile app; pulsing marker on the web map).</li>
-                        <li><b>Interactive report</b> &mdash; click the <b>Report</b> button (or <b>Reports</b> in the mobile app) to open interactive charts: acceleration (g), angular velocity (&deg;/s), and speed (km/h) vs. time. A vertical red trigger line marks the collision moment. Use the event selector dropdown to browse all recorded events.</li>
-                        <li><b>Incident video export</b> &mdash; from the report view, click the <b>camera</b> icon to select cameras (1&ndash;20) and export MKV clips covering the collision window. The server extracts raw video from the recording archive, decodes with FFmpeg, and muxes into MKV. Exported videos appear in the <b>Incident Videos</b> table.</li>
-                        <li><b>Save &amp; share</b> &mdash; CSV/XLSX reports and MKV videos can be downloaded, deleted, or shared (mobile app uses the system share sheet).</li>
-                    </ol>
-                    <p>In the <b>Road Accident</b> demo scenario, the collision occurs at ~5:00 with a 6g acceleration spike. After impact the vehicle stops, hazard lights activate, doors open for evacuation, and the full incident pipeline runs automatically.</p>
+                    <h6 class="text-info mt-3">Black Box and Incident Reports</h6>
+                    <p>The event recorder keeps the last 30&nbsp;s of accelerometer, gyroscope and speed samples (10&nbsp;Hz). A collision (1.0&nbsp;g), hard braking or acceleration (0.6&nbsp;g), a rollover (30&deg;) or a manual trigger saves 30&nbsp;s before and 20&nbsp;s after the event; 20 events are kept. <b>Report</b> shows the charts and exports them as XLSX; <b>Save Video Report</b> exports the cameras around the event as MKV clips into the Incident Videos table.</p>
 
                     <h6 class="text-info mt-3">Map &amp; GPS</h6>
-                    <p>The map shows the bus position in real time with a trail of up to 1500 recent points. The popup displays speed, heading, passenger counts, and satellite info. GPS is the master timing source &mdash; all CAN and sensor data are synchronized to GPS speed. In production, GPS data comes from a u-blox GNSS receiver (DGPS); on the demo stand, from the Telemetry Emitter. During a Road Accident scenario the marker blinks red to indicate an active emergency. The <b>D457</b> indicator in the camera grid shows the depth emitter status &mdash; click to toggle on/off.</p>
+                    <p>The map shows the bus position and a trail of recent points. Tiles &copy; OpenStreetMap contributors.</p>
 
-                    <h6 class="text-info mt-3">RSSI (Cellular Signal)</h6>
-                    <p>The dashboard displays real-time cellular signal strength (RSSI) in the status panel, polled at 1&nbsp;Hz. In production this reads AT+CSQ from the LTE modem; on the demo stand it uses an emulated JSON source.</p>
-
-                    <h6 class="text-info mt-3">Timelapse Video Export</h6>
-                    <p>The <b>Timelapse</b> panel lets you export time-compressed video from any camera for a given time range. Select camera, start/end timestamps, and speed multiplier (2&times;&ndash;9&times;). The server fetches raw H.265 chunks from the recording archive, decodes them with multi-threaded FFmpeg (up to 6 threads) using GPU acceleration, re-encodes at the target speed via VAAPI, and muxes into an MKV (H.265 video + Opus audio + ASS telemetry subtitles).</p>
+                    <h6 class="text-info mt-3">Video Export</h6>
+                    <p>Exports a time range of one camera as an MKV file with GPS, CAN and sensor values drawn on the frames and a "NO SIGNAL" frame wherever video is missing. Exports run in the background priority, so they never take CPU away from recording.</p>
 
                     <h6 class="text-info mt-3">Mobile App</h6>
-                    <p>The VSTS mobile companion app (Android/iOS) provides the same real-time data on your phone. Download it via the <b>📱 App</b> button in the header &mdash; scan the QR code or tap the direct link. The app auto-updates when a new version is available on the server.</p>
+                    <p>The VSTS app (Android) shows the same live data. Get it with the <b>App</b> button in the header (QR code or direct link).</p>
 
                 </div>
             </div>

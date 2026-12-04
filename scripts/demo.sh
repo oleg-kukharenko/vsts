@@ -211,7 +211,7 @@ curl -fs "http://127.0.0.1:$DEMO_PORT/api/system/status" >/dev/null \
 
 step "Running ($(elapsed))"
 cat <<EOF
-    Dashboard:   http://127.0.0.1:$DEMO_PORT/
+    Dashboard:   http://127.0.0.1:$DEMO_PORT/?operator=Example%20Transit&bus=DEMO-001
                  (map, gauges and charts update within a minute;
                   start a scenario on the "DRM" tab)
     Camera 1:    ffplay -rtsp_transport tcp rtsp://127.0.0.1:8554/stream

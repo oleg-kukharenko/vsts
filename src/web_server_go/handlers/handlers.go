@@ -55,12 +55,6 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, filepath.Join(h.staticDir, "index.html"))
 }
 
-// DrmMonitor serves static/drm.html (GET /drm).
-func (h *Handler) DrmMonitor(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-cache, must-revalidate")
-	http.ServeFile(w, r, filepath.Join(h.staticDir, "drm.html"))
-}
-
 // ExportFile is the JSON representation of an exported video file.
 type ExportFile struct {
 	Name      string  `json:"name"`
