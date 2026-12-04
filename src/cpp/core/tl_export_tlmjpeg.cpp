@@ -1033,8 +1033,12 @@ namespace tlx
         const int scale = 3;        // Bold readable scale (was 2)
         const int line_h = 26;      // Line height (7*scale + padding)
         const int margin_r = 10;    // Right margin
-        // Fixed column width to match ASS style (all text left-aligned within column)
-        const int col_width = 310;  // Wider for scale=3 text
+        // Column wide enough for the longest line (22 characters, e.g.
+        // "Cool: 102 C  Oil: 98 C"); each glyph is 6 * scale pixels wide.
+        const int col_width = 22 * 6 * scale + 8;
+        // Blocks are stacked: 6 lines each plus a gap.
+        const int block_step = 6 * line_h + 18;
+        const int y_gps = 40, y_can = y_gps + block_step, y_sens = y_can + block_step;
         char buf[128];
 
         // Fixed-size OSD line buffer (no heap allocation)
@@ -1096,7 +1100,7 @@ namespace tlx
             lines.add(buf);
             snprintf(buf, sizeof(buf), "Sat: %u Fix: %u", src.sats, src.fix);
             lines.add(buf);
-            draw_block(40, lines, 200, 200, 200);
+            draw_block(y_gps, lines, 200, 200, 200);
         }
 
         // --- CAN block at y=210 ---
@@ -1117,7 +1121,7 @@ namespace tlx
                                (src.turn_sig == 3) ? "HAZARD" : "-";
             snprintf(buf, sizeof(buf), "Turn: %s  Door: %s", turn, src.door_status ? "OPEN" : "CLOSED");
             lines.add(buf);
-            draw_block(210, lines, 200, 200, 180);
+            draw_block(y_can, lines, 200, 200, 180);
         }
 
         // --- SENS block at y=355 ---
@@ -1135,7 +1139,7 @@ namespace tlx
             lines.add(buf);
             snprintf(buf, sizeof(buf), "P: %.0f hPa", src.pressure);
             lines.add(buf);
-            draw_block(355, lines, 180, 180, 200);
+            draw_block(y_sens, lines, 180, 180, 200);
         }
     }
 
