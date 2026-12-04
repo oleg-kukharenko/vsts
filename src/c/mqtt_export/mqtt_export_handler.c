@@ -677,7 +677,7 @@ int handle_export_request(struct mosquitto *mosq,
             if (rename(out_path, dst) == 0) {
                 snprintf(out_path, sizeof(out_path), "%s", dst);
             } else {
-                log_warn("EXPORT_LOCAL_DIR: cannot move %s to %s: %s",
+                log_error("EXPORT_LOCAL_DIR: cannot move %s to %s: %s",
                          out_path, dst, strerror(errno));
             }
         }
