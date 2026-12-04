@@ -36,6 +36,8 @@ typedef struct __attribute__((packed)) {
     uint32_t trigger_wall_sec;
 } event_block_header_t;
 
+_Static_assert(sizeof(event_block_header_t) == 20, "event header must be 20 bytes");
+
 /* Event sample (must match common.h) */
 typedef struct __attribute__((packed)) {
     uint32_t timestamp_ms;

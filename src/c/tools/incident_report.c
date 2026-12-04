@@ -42,7 +42,10 @@ typedef struct __attribute__((packed)) {
     uint16_t post_samples;
     uint16_t sample_rate_hz;
     uint32_t trigger_timestamp_ms;
-} event_block_header_t;
+    uint32_t trigger_wall_sec;
+} event_block_header_t;            /* 20 bytes, as in common.h */
+
+_Static_assert(sizeof(event_block_header_t) == 20, "event header must be 20 bytes");
 
 /* Event sample (must match common.h) */
 typedef struct __attribute__((packed)) {
