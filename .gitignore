@@ -76,3 +76,7 @@ Thumbs.db
 
 # Test artifacts
 /src/output/
+
+# Synthetic examples are tracked
+!examples/
+!examples/**
