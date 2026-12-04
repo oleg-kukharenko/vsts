@@ -18,6 +18,7 @@
 #include <unistd.h>
 #include <libgen.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/ioctl.h>
 #include <linux/fs.h>         /* BLKGETSIZE64 */
 
@@ -65,7 +66,8 @@ static uint64_t parse_bitrate_bps(const char* s)
 }
 
 /*
- * Detect block device size via ioctl(BLKGETSIZE64).
+ * Detect the storage size: ioctl(BLKGETSIZE64) for a block device, the file
+ * size for a regular file (a pre-allocated image, as used by the demo).
  * Returns size in 512-byte sectors, or 0 on failure.
  */
 static uint64_t detect_disk_size_sectors(const char* device)
@@ -74,9 +76,13 @@ static uint64_t detect_disk_size_sectors(const char* device)
     int fd = open(device, O_RDONLY);
     if (fd < 0) return 0;
     uint64_t bytes = 0;
-    int rc = ioctl(fd, BLKGETSIZE64, &bytes);
+    struct stat st;
+    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) {
+        bytes = (uint64_t)st.st_size;
+    } else if (ioctl(fd, BLKGETSIZE64, &bytes) < 0) {
+        bytes = 0;
+    }
     close(fd);
-    if (rc < 0) return 0;
     return bytes / 512;
 }
 

@@ -14,7 +14,7 @@ WorkingDirectory=/var/www/telemetry-go
 # STAND_TUNNEL_PORT (mandatory for the SSH handlers) comes from here.
 # File is deployed by scripts/deploy.sh — kept in repo as config/network.env.
 EnvironmentFile=/etc/telemetry/network.env
-ExecStart=/var/www/telemetry-go/telemetry_web_server --host 127.0.0.1 --port 5001 --ssh-key /etc/telemetry/ssh_key
+ExecStart=/var/www/telemetry-go/telemetry_web_server --host 127.0.0.1 --port 5001 --ssh-key /etc/telemetry/ssh_key --mqtt-ws http://127.0.0.1:9001
 Restart=always
 RestartSec=3
 

@@ -661,7 +661,27 @@ int handle_export_request(struct mosquitto *mosq,
         /* 10. Remove temp file */
         unlink(out_path);
     } else {
-        /* No upload — just report the local file */
+        /* No upload. With EXPORT_LOCAL_DIR (dashboard server on the same
+         * machine), move the file into the dashboard's exports directory so
+         * it shows up in the export list; otherwise leave it where it is. */
+        const char *local_dir = getenv("EXPORT_LOCAL_DIR");
+        if (local_dir && local_dir[0]) {
+            const char *sub = (strncmp(req->output_prefix, "incident", 8) == 0)
+                                  ? "incident_video" : "video_export";
+            const char *bn = strrchr(out_path, '/');
+            bn = bn ? bn + 1 : out_path;
+            char dst_dir[1024], dst[1280];
+            snprintf(dst_dir, sizeof(dst_dir), "%s/%s", local_dir, sub);
+            mkdir(dst_dir, 0755);
+            snprintf(dst, sizeof(dst), "%s/%s", dst_dir, bn);
+            if (rename(out_path, dst) == 0) {
+                snprintf(out_path, sizeof(out_path), "%s", dst);
+            } else {
+                log_warn("EXPORT_LOCAL_DIR: cannot move %s to %s: %s",
+                         out_path, dst, strerror(errno));
+            }
+        }
+
         const char *basename = strrchr(out_path, '/');
         basename = basename ? basename + 1 : out_path;
 

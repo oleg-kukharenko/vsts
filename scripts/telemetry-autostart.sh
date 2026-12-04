@@ -16,10 +16,13 @@ fi
 
 echo "[$(date)] Starting telemetry system..."
 
-# Ensure vcan0 is up (needed for CAN emulation)
-sudo modprobe vcan 2>/dev/null || true
-ip link show vcan0 >/dev/null 2>&1 || sudo ip link add dev vcan0 type vcan 2>/dev/null || true
-sudo ip link set vcan0 up 2>/dev/null || true
+# Ensure vcan0 is up (needed for CAN emulation). sudo only when something is
+# missing, so a prepared host (scripts/setup_vcan.sh, demo) needs no password.
+if ! ip link show vcan0 >/dev/null 2>&1; then
+    sudo modprobe vcan 2>/dev/null || true
+    sudo ip link add dev vcan0 type vcan 2>/dev/null || true
+fi
+ip link show vcan0 2>/dev/null | grep -q ',UP' || sudo ip link set vcan0 up 2>/dev/null || true
 
 # Stop any previously running processes
 # NOTE: killall truncates process names to 15 chars (/proc/PID/comm).

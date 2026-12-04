@@ -5,6 +5,8 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -21,6 +23,7 @@ func main() {
 	staticDir := flag.String("static", "", "Static files directory (default: ./static)")
 	sshKey := flag.String("ssh-key", "", "Path to SSH private key for system control")
 	formatPwd := flag.String("format-password", "", "Password for formatting storage from the dashboard (or FORMAT_PASSWORD env; empty disables formatting)")
+	mqttWS := flag.String("mqtt-ws", "", "Proxy /telemetry/ws to this MQTT WebSocket URL, e.g. http://127.0.0.1:9001 (use when no nginx is in front)")
 	ownerIP := flag.String("owner-ip", "", "Owner IPs, comma-separated (or OWNER_IP env); loopback is always an owner")
 	flag.Parse()
 
@@ -67,6 +70,8 @@ func main() {
 		if err := handlers.InitSSH(*sshKey); err != nil {
 			log.Printf("WARNING: SSH system control disabled: %v", err)
 		}
+	} else if os.Getenv("STAND_LOCAL") == "1" {
+		log.Println("STAND_LOCAL=1: system control runs on this machine without SSH")
 	} else {
 		log.Println("No --ssh-key provided, system control disabled")
 	}
@@ -107,6 +112,18 @@ func main() {
 	mux.HandleFunc("DELETE /api/event-reports/{filename...}", h.DeleteEventReport)
 	mux.HandleFunc("GET /api/incident-videos", h.ListIncidentVideos)
 	mux.HandleFunc("DELETE /api/incident-videos/{filename...}", h.DeleteIncidentVideo)
+
+	// MQTT over WebSocket for the browser, when no nginx does this
+	if *mqttWS != "" {
+		target, err := url.Parse(*mqttWS)
+		if err != nil {
+			log.Fatalf("bad --mqtt-ws %q: %v", *mqttWS, err)
+		}
+		proxy := httputil.NewSingleHostReverseProxy(target)
+		proxy.FlushInterval = -1
+		mux.Handle("/telemetry/ws", proxy)
+		log.Printf("Proxying /telemetry/ws to %s", *mqttWS)
+	}
 
 	// Auth check (client determines if owner controls should be shown)
 	mux.HandleFunc("GET /api/auth/check", h.AuthCheck)

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,11 +43,37 @@ func getEnvOrDefaultInt(key string, def int) int {
 
 var (
 	sshHost    = getEnvOrDefault("STAND_SSH_HOST", "127.0.0.1")
-	sshPort    = mustGetEnvInt("STAND_TUNNEL_PORT")
+	sshPort    = standPort()
 	sshUser    = getEnvOrDefault("STAND_SSH_USER", "vsts")
 	sshWorkDir = getEnvOrDefault("STAND_WORK_DIR", "/home/vsts/vsts")
 	sshTimeout = 10 * time.Second
 )
+
+// standLocal: the dashboard server runs on the recorder itself (single-machine
+// setup, demo). Commands run directly through bash instead of over SSH, so
+// neither sshd nor a key is needed. Enable with STAND_LOCAL=1.
+var standLocal = os.Getenv("STAND_LOCAL") == "1"
+
+func standPort() int {
+	if standLocal {
+		return 0
+	}
+	return mustGetEnvInt("STAND_TUNNEL_PORT")
+}
+
+// runLocal runs command through bash in the recorder's work directory and
+// returns its combined output, or an error after timeout.
+func runLocal(command string, timeout time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "bash", "-c", command)
+	cmd.Dir = sshWorkDir
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		return string(out), fmt.Errorf("command timed out after %s", timeout)
+	}
+	return string(out), err
+}
 
 func mustGetEnvInt(key string) int {
 	raw := os.Getenv(key)
@@ -122,7 +150,7 @@ type SystemStatusResponse struct {
 }
 
 func sshEnabled() bool {
-	return len(sshKeyPEM) > 0
+	return standLocal || len(sshKeyPEM) > 0
 }
 
 // SystemStatus checks which processes are running (GET /api/system/status).
@@ -735,6 +763,23 @@ func sshConfig() (*ssh.ClientConfig, error) {
 }
 
 func runSSH(command string) error {
+	if standLocal {
+		// Same contract as over SSH: give the script a few seconds, then
+		// move on while its background processes keep running.
+		cmd := exec.Command("bash", "-c", command)
+		cmd.Dir = sshWorkDir
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(5 * time.Second):
+			return nil
+		}
+	}
 	cfg, err := sshConfig()
 	if err != nil {
 		return err
@@ -769,6 +814,9 @@ func runSSH(command string) error {
 }
 
 func runSSHOutput(command string) (string, error) {
+	if standLocal {
+		return runLocal(command, 15*time.Second)
+	}
 	cfg, err := sshConfig()
 	if err != nil {
 		return "", err
@@ -813,6 +861,9 @@ func runSSHOutput(command string) (string, error) {
 var expectedStandHostname = os.Getenv("STAND_HOSTNAME")
 
 func verifyStand() error {
+	if standLocal {
+		return nil // same machine: nothing to verify
+	}
 	if expectedStandHostname == "" {
 		return fmt.Errorf("STAND_HOSTNAME not set — refusing to run commands on an unverified host")
 	}
@@ -848,7 +899,7 @@ func checkProcesses() ([]ProcessInfo, error) {
 
 	// First line is hostname — verify it's the stand
 	gotHost := strings.TrimSpace(lines[0])
-	if gotHost != expectedStandHostname {
+	if !standLocal && gotHost != expectedStandHostname {
 		return nil, fmt.Errorf("SSH tunnel reached '%s' instead of stand '%s'", gotHost, expectedStandHostname)
 	}
 	lines = lines[1:] // skip hostname line

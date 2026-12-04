@@ -94,9 +94,11 @@ func AuthGateMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		path := r.URL.Path
+		// /telemetry/ws is deliberately NOT open: it carries live telemetry
+		// and accepts export and scenario commands. Browsers send the gate
+		// cookie on the WebSocket upgrade, the app sends Basic Auth.
 		if strings.HasPrefix(path, "/app/") ||
 			strings.HasPrefix(path, "/exports/") ||
-			strings.HasPrefix(path, "/telemetry/ws") ||
 			path == "/auth/login" ||
 			path == "/robots.txt" {
 			next.ServeHTTP(w, r)
