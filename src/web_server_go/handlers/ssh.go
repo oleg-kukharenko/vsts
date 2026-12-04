@@ -501,11 +501,14 @@ func (h *Handler) DiskStatus(w http.ResponseWriter, r *http.Request) {
 
 	// Read the first 16 bytes of the storage device and convert to hex.
 	// The superblock magic is "TELESTORAGE_V1\0" at offset 0.
-	// Read through the udev symlink (config/system.yaml storage.device), never a
-	// kernel name: a USB stick that drops and re-enumerates comes back as sdb,
-	// and reading a missing /dev/sda returned nothing, so the dashboard offered
-	// to FORMAT a perfectly valid disk.
-	out, err := runSSHOutput("dd if=/dev/telemetry-storage bs=16 count=1 2>/dev/null | xxd -p")
+	// Read storage.device from the recorder's active configuration ($TL_CONFIG
+	// or config/system.yaml): the udev symlink on a real recorder, an image
+	// file in the demo. Never a kernel name such as /dev/sda: a USB stick that
+	// re-enumerates comes back as sdb, and reading a missing /dev/sda made the
+	// dashboard offer to FORMAT a perfectly valid disk.
+	const readMagic = `cd ` + "%s" + ` && dev=$(awk -F'"' '/^storage:/{s=1} s && /^  device:/{print $2; exit}' "${TL_CONFIG:-config/system.yaml}") && ` +
+		`dd if="${dev:-/dev/telemetry-storage}" bs=16 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n'`
+	out, err := runSSHOutput(fmt.Sprintf(readMagic, sshWorkDir))
 	if err != nil {
 		log.Printf("[DISK-STATUS] SSH error: %v", err)
 		writeJSON(w, http.StatusOK, map[string]string{"status": "error", "error": "cannot read disk"})
