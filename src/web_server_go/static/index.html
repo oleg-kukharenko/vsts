@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.tile.openstreetmap.org; connect-src 'self' ws: wss:; font-src 'self'">
+    <title>VSTS Dashboard</title>
+    <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
+    <link href="static/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="static/vendor/leaflet.css" rel="stylesheet">
+    <link href="static/css/dashboard.css?v=48" rel="stylesheet">
+    <style>
+    .btn-info-glow{width:32px!important;min-width:32px!important;height:32px!important;flex-shrink:0;font-style:italic;font-family:Georgia,serif;font-size:18px!important;line-height:28px!important;padding:0!important;border:2px solid #00D5FF!important;border-radius:50%!important;color:#00D5FF;box-sizing:border-box;margin-left:4px;transition:background .15s,color .15s,box-shadow .15s}
+    .btn-info-glow:hover{background:#00D5FF;color:#0D0D1A;box-shadow:0 0 10px rgba(0,213,255,.6)}
+    .btn-app-glow{height:32px!important;line-height:28px!important;padding:0 8px!important;border:2px solid #00D5FF!important;color:#fff;font-size:.82rem!important;white-space:nowrap;flex-shrink:0;box-sizing:border-box;transition:background .15s,color .15s,box-shadow .15s}
+    .btn-app-glow .app-icon{font-size:1.15rem;filter:brightness(1.5) saturate(1.3)}
+    .btn-app-glow:hover{background:#00D5FF;color:#0D0D1A;box-shadow:0 0 10px rgba(0,213,255,.6)}
+    .op-inactive{opacity:0.45;cursor:not-allowed}.op-inactive:hover{background:transparent!important;opacity:0.45}
+    .bus-inactive{opacity:0.55;cursor:not-allowed}.bus-inactive:hover{background:transparent!important;opacity:0.55}
+    .bus-chk{font-weight:bold;margin-right:6px}.bus-chk-ok{color:#198754}.bus-chk-off{color:#6c757d}
+    @media(max-width:576px){.header-row2{padding-left:8px!important}}
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-dark bg-dark px-3 py-2" style="flex-wrap:wrap;gap:6px 0;position:relative">
+        <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width:0">
+            <svg class="navbar-logo" viewBox="50 0 300 300" width="67" height="67" style="flex-shrink:0;vertical-align:middle" xmlns="http://www.w3.org/2000/svg">
+                <ellipse cx="200" cy="140" rx="160" ry="160" fill="url(#nlGlow)" opacity="0.2"><animate attributeName="opacity" values="0.1;0.3;0.1" dur="5s" repeatCount="indefinite" begin="0.5s"/></ellipse>
+                <ellipse cx="205" cy="140" rx="100" ry="95" stroke="url(#nlOuter)" stroke-width="5" fill="none" opacity="0.7" transform="rotate(15 205 140)"><animate attributeName="stroke-width" values="5;7;5" dur="4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.7;0.9;0.7" dur="6s" repeatCount="indefinite"/></ellipse>
+                <ellipse cx="195" cy="140" rx="80" ry="75" stroke="url(#nlInner)" stroke-width="4" fill="none" opacity="0.8" transform="rotate(-10 195 140)"><animate attributeName="stroke-width" values="4;6;4" dur="5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.8;1;0.8" dur="7s" repeatCount="indefinite" begin="1s"/></ellipse>
+                <g transform="rotate(20 200 140)">
+                    <circle cx="200" cy="45" r="8" fill="url(#nlNode)"><animate attributeName="opacity" values="0.6;1;0.6" dur="3.2s" repeatCount="indefinite"/><animate attributeName="r" values="8;10;8" dur="3.7s" repeatCount="indefinite"/></circle>
+                    <circle cx="190" cy="235" r="8" fill="url(#nlNode)"><animate attributeName="opacity" values="0.6;1;0.6" dur="4.1s" repeatCount="indefinite" begin="0.5s"/><animate attributeName="r" values="8;10;8" dur="4.3s" repeatCount="indefinite" begin="0.7s"/></circle>
+                    <circle cx="105" cy="145" r="8" fill="url(#nlNode)"><animate attributeName="opacity" values="0.6;1;0.6" dur="3.7s" repeatCount="indefinite" begin="1s"/><animate attributeName="r" values="8;10;8" dur="3.2s" repeatCount="indefinite" begin="1.2s"/></circle>
+                    <circle cx="295" cy="135" r="8" fill="url(#nlNode)"><animate attributeName="opacity" values="0.6;1;0.6" dur="3.5s" repeatCount="indefinite" begin="1.5s"/><animate attributeName="r" values="8;10;8" dur="3.8s" repeatCount="indefinite" begin="0.9s"/></circle>
+                    <circle cx="145" cy="95" r="7" fill="url(#nlNode)"><animate attributeName="opacity" values="0.6;1;0.6" dur="4.3s" repeatCount="indefinite" begin="0.8s"/><animate attributeName="r" values="7;9;7" dur="3.9s" repeatCount="indefinite" begin="1.1s"/></circle>
+                    <circle cx="255" cy="85" r="7" fill="url(#nlNode)"><animate attributeName="opacity" values="0.6;1;0.6" dur="3.9s" repeatCount="indefinite" begin="1.2s"/><animate attributeName="r" values="7;9;7" dur="4.2s" repeatCount="indefinite" begin="0.5s"/></circle>
+                    <circle cx="155" cy="185" r="7" fill="url(#nlNode)"><animate attributeName="opacity" values="0.6;1;0.6" dur="4.5s" repeatCount="indefinite" begin="2s"/><animate attributeName="r" values="7;9;7" dur="4.1s" repeatCount="indefinite" begin="1.8s"/></circle>
+                    <circle cx="245" cy="195" r="7" fill="url(#nlNode)"><animate attributeName="opacity" values="0.6;1;0.6" dur="4s" repeatCount="indefinite" begin="0.3s"/><animate attributeName="r" values="7;9;7" dur="3.6s" repeatCount="indefinite" begin="0.2s"/></circle>
+                </g>
+                <g transform="rotate(20 200 140)">
+                    <path d="M145 95 C170 118,175 120,200 140" stroke="url(#nlConn)" stroke-width="4" fill="none" opacity="0.8" stroke-linecap="round"><animate attributeName="stroke-width" values="4;5.5;4" dur="4.3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.7;1;0.7" dur="5.1s" repeatCount="indefinite"/></path>
+                    <path d="M255 85 C228 112,225 115,200 140" stroke="url(#nlConn)" stroke-width="4" fill="none" opacity="0.8" stroke-linecap="round"><animate attributeName="stroke-width" values="4;5.5;4" dur="4.7s" repeatCount="indefinite" begin="0.7s"/><animate attributeName="opacity" values="0.7;1;0.7" dur="4.9s" repeatCount="indefinite" begin="0.5s"/></path>
+                    <path d="M155 185 C178 162,180 160,200 140" stroke="url(#nlConn)" stroke-width="4" fill="none" opacity="0.8" stroke-linecap="round"><animate attributeName="stroke-width" values="4;5.5;4" dur="5.3s" repeatCount="indefinite" begin="1.2s"/><animate attributeName="opacity" values="0.7;1;0.7" dur="4.5s" repeatCount="indefinite" begin="1s"/></path>
+                    <path d="M245 195 C222 168,220 165,200 140" stroke="url(#nlConn)" stroke-width="4" fill="none" opacity="0.8" stroke-linecap="round"><animate attributeName="stroke-width" values="4;5.5;4" dur="4.5s" repeatCount="indefinite" begin="1.5s"/><animate attributeName="opacity" values="0.7;1;0.7" dur="4.7s" repeatCount="indefinite" begin="0.3s"/></path>
+                    <path d="M200 45 C200 90,200 100,200 140" stroke="url(#nlConn)" stroke-width="4" fill="none" opacity="0.7" stroke-linecap="round"><animate attributeName="stroke-width" values="4;5.5;4" dur="5.7s" repeatCount="indefinite" begin="0.9s"/><animate attributeName="opacity" values="0.7;1;0.7" dur="4.2s" repeatCount="indefinite" begin="1.7s"/></path>
+                    <path d="M190 235 C195 190,195 170,200 140" stroke="url(#nlConn)" stroke-width="4" fill="none" opacity="0.7" stroke-linecap="round"><animate attributeName="stroke-width" values="4;5.5;4" dur="4.1s" repeatCount="indefinite" begin="0.6s"/><animate attributeName="opacity" values="0.7;1;0.7" dur="5.3s" repeatCount="indefinite" begin="1.2s"/></path>
+                    <path d="M105 145 C150 142,170 140,200 140" stroke="url(#nlConn)" stroke-width="4" fill="none" opacity="0.7" stroke-linecap="round"><animate attributeName="stroke-width" values="4;5.5;4" dur="4.9s" repeatCount="indefinite" begin="0.4s"/><animate attributeName="opacity" values="0.7;1;0.7" dur="4.4s" repeatCount="indefinite" begin="0.8s"/></path>
+                    <path d="M295 135 C250 138,230 140,200 140" stroke="url(#nlConn)" stroke-width="4" fill="none" opacity="0.7" stroke-linecap="round"><animate attributeName="stroke-width" values="4;5.5;4" dur="5.1s" repeatCount="indefinite" begin="1.3s"/><animate attributeName="opacity" values="0.7;1;0.7" dur="4.8s" repeatCount="indefinite" begin="0.1s"/></path>
+                </g>
+                <circle cx="200" cy="140" r="35" fill="url(#nlBackglow)" opacity="0.3"><animate attributeName="opacity" values="0.2;0.5;0.2" dur="4s" repeatCount="indefinite"/><animate attributeName="r" values="35;40;35" dur="6s" repeatCount="indefinite"/></circle>
+                <g transform="rotate(42 200 140)">
+                    <circle cx="200" cy="140" r="15" fill="url(#nlCenter)"><animate attributeName="opacity" values="0.9;1;0.9" dur="2s" repeatCount="indefinite"/><animate attributeName="r" values="15;17;15" dur="2s" repeatCount="indefinite"/></circle>
+                    <path d="M190 125 L210 125 L200 85 Z" fill="url(#nlTri)"><animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite"/></path>
+                    <path d="M215 130 L215 150 L255 140 Z" fill="url(#nlTri)"><animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite"/></path>
+                    <path d="M190 155 L210 155 L200 195 Z" fill="url(#nlTri)"><animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite"/></path>
+                    <path d="M185 130 L185 150 L145 140 Z" fill="url(#nlTri)"><animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite"/></path>
+                    <animateTransform attributeName="transform" type="rotate" from="0 200 140" to="360 200 140" dur="20s" repeatCount="indefinite" additive="sum"/>
+                </g>
+                <defs>
+                    <radialGradient id="nlGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#00BFFF" stop-opacity="0.4"/><stop offset="70%" stop-color="#0080FF" stop-opacity="0.1"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+                    <linearGradient id="nlOuter" x1="30%" y1="20%" x2="70%" y2="80%"><stop offset="0%" stop-color="#B532FF" stop-opacity="0.9"/><stop offset="100%" stop-color="#00CFFF" stop-opacity="0.9"/></linearGradient>
+                    <linearGradient id="nlInner" x1="40%" y1="30%" x2="60%" y2="70%"><stop offset="0%" stop-color="#FF00FF" stop-opacity="0.8"/><stop offset="100%" stop-color="#00FFFF" stop-opacity="0.8"/></linearGradient>
+                    <radialGradient id="nlNode" cx="50%" cy="50%" r="50%" fx="40%" fy="40%"><stop offset="0%" stop-color="#FFF"/><stop offset="90%" stop-color="#0FF"/></radialGradient>
+                    <linearGradient id="nlConn" x1="30%" y1="30%" x2="70%" y2="70%"><stop offset="0%" stop-color="#A37FFF"/><stop offset="100%" stop-color="#00D5FF"/></linearGradient>
+                    <radialGradient id="nlBackglow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#00BFFF" stop-opacity="0.5"/><stop offset="100%" stop-color="#00F" stop-opacity="0"/></radialGradient>
+                    <radialGradient id="nlCenter" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFF"/><stop offset="50%" stop-color="#00D5FF"/><stop offset="100%" stop-color="#007BFF"/></radialGradient>
+                    <linearGradient id="nlTri" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#00D5FF"/><stop offset="50%" stop-color="#1E90FF"/><stop offset="100%" stop-color="#0066FF"/></linearGradient>
+                </defs>
+            </svg>
+            <span class="navbar-brand mb-0" style="white-space:nowrap;line-height:67px;font-size:1.8rem;font-weight:700">VSTS</span>
+            <!-- Tab buttons -->
+            <ul class="nav nav-pills nav-pills-navbar mb-0" id="mainTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active px-4 py-2" id="tab-btn-telemetry"
+                            data-bs-toggle="tab" data-bs-target="#tab-telemetry"
+                            type="button" role="tab" style="min-width:160px;text-align:center;font-size:1.1rem">Dashboard</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link px-4 py-2" id="tab-btn-drm"
+                            data-bs-toggle="tab" data-bs-target="#tab-drm"
+                            type="button" role="tab" style="min-width:160px;text-align:center;font-size:1.1rem">DRM Monitor</button>
+                </li>
+                <li class="nav-item d-flex align-items-center ms-3">
+                    <span id="local-clock"
+                          style="font-size:1.22rem;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:1px;font-family:monospace;color:#00BFFF"
+                          title="Dashboard clock (UTC)">--:--:--</span>
+                </li>
+            </ul>
+        </div>
+        <!-- Single control row — evenly spaced across full header width -->
+        <div class="d-flex align-items-center w-100 flex-wrap header-row2" style="padding-left:64px;padding-right:24px;gap:0;justify-content:space-evenly;padding-bottom:12px">
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button"
+                        id="operator-dropdown" data-bs-toggle="dropdown" aria-expanded="false"
+                        style="font-size:.85rem;min-width:200px;text-align:left">
+                    Operator: <b>choose</b>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-dark" aria-labelledby="operator-dropdown">
+                    <li><a class="dropdown-item op-item" href="#" data-op="Example Transit">Example Transit</a></li>
+                    <li><a class="dropdown-item op-item op-inactive" href="#" data-op="">Operator B</a></li>
+                    <li><a class="dropdown-item op-item op-inactive" href="#" data-op="">Operator C</a></li>
+                    <li><a class="dropdown-item op-item op-inactive" href="#" data-op="">Operator D</a></li>
+                </ul>
+            </div>
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button"
+                        id="bus-dropdown" data-bs-toggle="dropdown" aria-expanded="false"
+                        style="font-size:.85rem;min-width:218px;text-align:left">
+                    Bus ID: <b>find</b>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-dark" id="bus-menu" aria-labelledby="bus-dropdown"></ul>
+            </div>
+            <div class="d-flex align-items-center gap-2" style="min-width:200px">
+                <button id="btn-sys-start" class="btn btn-success btn-sm" onclick="systemStart()" style="font-size:.85rem;width:90px" disabled>Start</button>
+                <button id="btn-sys-stop" class="btn btn-danger btn-sm" onclick="systemStop()" style="font-size:.85rem;width:90px" disabled>Stop</button>
+            </div>
+            <small class="d-flex align-items-center gap-1 text-light" style="font-variant-numeric:tabular-nums;min-width:120px;justify-content:flex-end">
+                <b id="mqtt-status" style="color:#fff;display:inline-block;width:95px;text-align:right">Disconnected</b>
+                <span id="mqtt-status-dot" style="width:9px;height:9px;border-radius:50%;background:#dc3545;display:inline-block;flex-shrink:0" title="MQTT Disconnected"></span>
+            </small>
+            <small class="text-light" style="font-variant-numeric:tabular-nums;display:inline-block;width:70px;text-align:center"><b id="sys-ctrl-status">Stopped</b></small>
+            <small class="text-light" style="font-variant-numeric:tabular-nums;display:inline-block;width:60px;text-align:center">Proc <b id="proc-count-badge">--</b></small>
+            <small class="text-light" style="font-variant-numeric:tabular-nums;display:inline-block;width:65px;text-align:center"><b id="msg-counter">0</b> msg/s</small>
+            <button class="btn btn-info-glow" onclick="showInfoModal()" title="System Info" style="width:28px;height:28px;font-size:.8rem;padding:0;line-height:28px">i</button>
+            <button class="btn btn-app-glow" id="btn-mobile-app" onclick="showMobileAppModal()" title="Mobile App" style="font-size:.7rem;padding:2px 8px">📱 App</button>
+        </div>
+    </nav>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         Tab Content
+         ═══════════════════════════════════════════════════════════════ -->
+    <!-- No Data overlay — shown until operator + bus ID selected -->
+    <div id="no-data-overlay" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 130px);color:#aaa">
+        <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="#555" viewBox="0 0 16 16"><path d="M4.406 3.342A5.53 5.53 0 0 1 8 2c2.69 0 4.923 2 5.166 4.579C14.758 6.804 16 8.137 16 9.773 16 11.569 14.502 13 12.687 13H3.781C1.708 13 0 11.366 0 9.318c0-1.763 1.266-3.223 2.942-3.593.143-.863.698-1.723 1.464-2.383zm.653.757c-.757.653-1.153 1.44-1.153 2.056v.448l-.445.049C2.064 6.805 1 7.952 1 9.318 1 10.785 2.23 12 3.781 12h8.906C13.98 12 15 10.988 15 9.773c0-1.216-1.02-2.228-2.313-2.228h-.5v-.5C12.188 4.825 10.328 3 8 3a4.53 4.53 0 0 0-2.941 1.1z"/><path d="M7.646 8.354l-2-2 .708-.708L8 7.293l1.646-1.647.708.708-2 2L8 8.707l-.354-.353z"/><path d="M8 4a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-1 0v-3A.5.5 0 0 1 8 4z"/></svg>
+        <div style="font-size:1.5rem;margin-top:16px;color:#ccc">No Data</div>
+        <div style="font-size:.9rem;margin-top:8px;color:#888">Select Operator and Bus ID</div>
+    </div>
+
+    <div class="tab-content" id="mainTabContent" style="display:none">
+
+        <!-- ═══ TAB 1: Telemetry ═══ -->
+        <div class="tab-pane fade show active" id="tab-telemetry" role="tabpanel">
+            <div class="container-fluid mt-3">
+                <div class="row g-3">
+
+                    <!-- Status & Health Panel (left column) -->
+                    <div class="col-xl-4">
+                        <div class="card h-100">
+                            <div class="card-header bg-primary text-white py-1">System Status & Health</div>
+                            <div class="card-body">
+                                <div class="row mb-2">
+                                    <div class="col-4">
+                                        <small class="text-muted">Uptime</small>
+                                        <div id="val-uptime" class="fs-5 fw-bold">--</div>
+                                    </div>
+                                    <div class="col-4">
+                                        <small class="text-muted">Overall Health</small>
+                                        <div id="val-overall-health" class="fs-5 fw-bold">--</div>
+                                    </div>
+                                    <div class="col-4">
+                                        <small class="text-muted">Cellular Signal</small>
+                                        <div class="d-flex align-items-center mt-1">
+                                            <div id="rssi-bars" class="d-flex align-items-end me-2" style="height:16px;gap:2px;"></div>
+                                            <span id="rssi-value" class="fw-bold">-- dBm</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <small class="text-muted">Active Cameras</small>
+                                <div id="camera-grid" class="cam-grid-container mb-3 mt-1"></div>
+                                <small class="text-muted">Subsystem Health</small>
+                                <div class="row g-2 mt-1">
+                                    <div class="col-3"><div class="health-item" id="h-storage"><span class="health-dot"></span> Storage</div></div>
+                                    <div class="col-3"><div class="health-item" id="h-memory"><span class="health-dot"></span> Memory</div></div>
+                                    <div class="col-3"><div class="health-item" id="h-cpu"><span class="health-dot"></span> CPU</div></div>
+                                    <div class="col-3"><div class="health-item" id="h-gpu"><span class="health-dot"></span> GPU</div></div>
+                                    <div class="col-3"><div class="health-item" id="h-network"><span class="health-dot"></span> Network</div></div>
+                                    <div class="col-3"><div class="health-item" id="h-net"><span class="health-dot"></span> Net</div></div>
+                                    <div class="col-3"><div class="health-item" id="h-temperature"><span class="health-dot"></span> Temp</div></div>
+                                    <div class="col-3"><div class="health-item" id="h-overall"><span class="health-dot"></span> Overall</div></div>
+                                </div>
+                                <small class="text-muted d-block mt-1">Storage</small>
+                                <div class="progress" style="height: 10px;">
+                                    <div id="storage-bar" class="progress-bar" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <small id="storage-text" class="text-muted">--</small>
+                                <small class="text-muted d-block">CPU</small>
+                                <div class="progress" style="height: 10px;">
+                                    <div id="cpu-bar" class="progress-bar bg-primary" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <small id="cpu-text" class="text-muted">--</small>
+                                <small class="text-muted d-block">GPU</small>
+                                <div class="progress" style="height: 10px;">
+                                    <div id="gpu-bar" class="progress-bar bg-primary" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <small id="gpu-text" class="text-muted">--</small>
+                                <small class="text-muted d-block">RAM</small>
+                                <div class="progress" style="height: 10px;">
+                                    <div id="ram-bar" class="progress-bar bg-primary" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <small id="ram-text" class="text-muted">--</small>
+                                <small class="text-muted d-block mt-2">Data Rates</small>
+                                <div class="row g-1 mt-1" id="data-rates">
+                                    <div class="col-6"><small>Video: <b id="rate-video">--</b> KB/s</small></div>
+                                    <div class="col-6"><small>Audio: <b id="rate-audio">--</b> KB/s</small></div>
+                                    <div class="col-6"><small>GPS: <b id="rate-gps">--</b> rec/s</small></div>
+                                    <div class="col-6"><small>Frames dropped: <b id="rate-drops">--</b></small></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right column: GPS + Sensors + CAN -->
+                    <div class="col-xl-8">
+                        <div class="row g-3">
+                            <!-- GPS Map Panel -->
+                            <div class="col-md-6">
+                                <div class="card" id="card-gps">
+                                    <div class="card-header bg-success text-white py-1">GPS Location</div>
+                                    <div class="card-body p-0 position-relative">
+                                        <div id="map" style="height: 260px;"></div>
+                                        <div class="p-2">
+                                            <div class="row g-1">
+                                                <div class="col-6"><small>Lat: <b id="gps-lat">--</b></small></div>
+                                                <div class="col-6"><small>Lon: <b id="gps-lon">--</b></small></div>
+                                                <div class="col-4"><small>Speed: <b id="gps-speed">--</b> km/h</small></div>
+                                                <div class="col-4"><small>Alt: <b id="gps-alt">--</b> m</small></div>
+                                                <div class="col-4"><small>Sats: <b id="gps-sats">--</b></small></div>
+                                                <div class="col-4"><small>Course: <b id="gps-course">--</b></small></div>
+                                                <div class="col-4"><small>Fix: <b id="gps-fix">--</b></small></div>
+                                                <div class="col-4"><small>hAcc: <b id="gps-hacc">--</b></small></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Sensors Panel -->
+                            <div class="col-md-6">
+                                <div class="card" id="card-sensors">
+                                    <div class="card-header bg-warning text-dark py-1">Sensors (IMU)</div>
+                                    <div class="card-body py-2">
+                                        <small class="text-muted">Accelerometer X/Y (m/s&sup2;)</small>
+                                        <div style="height: 100px; position: relative;">
+                                            <canvas id="accel-chart-xy"></canvas>
+                                        </div>
+                                        <small class="text-muted mt-1 d-block">Z &Delta;g (m/s&sup2;)</small>
+                                        <div style="height: 100px; position: relative;">
+                                            <canvas id="accel-chart-z"></canvas>
+                                        </div>
+                                        <div class="row g-2 mt-2">
+                                            <div class="col-4">
+                                                <small class="text-muted">Temperature</small>
+                                                <div id="val-temp" class="fs-6 fw-bold">-- &deg;C</div>
+                                            </div>
+                                            <div class="col-4">
+                                                <small class="text-muted">Humidity</small>
+                                                <div id="val-humidity" class="fs-6 fw-bold">-- %</div>
+                                            </div>
+                                            <div class="col-4">
+                                                <small class="text-muted">Pressure</small>
+                                                <div id="val-pressure" class="fs-6 fw-bold">-- hPa</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- CAN Bus Panel (full width) -->
+                            <div class="col-12">
+                                <div class="card" id="card-can">
+                                    <div class="card-header py-1" style="background-color:#f0d5d0;color:#212529;">CAN Bus <small class="fw-normal" style="opacity:.7">J1939 — 12 signals</small></div>
+                                    <div class="card-body py-2 px-3">
+                                        <div class="row g-0 align-items-center">
+                                            <!-- Gauges: Speed, RPM, Coolant, Oil, Fuel -->
+                                            <div class="col-lg-7">
+                                                <div class="d-flex flex-wrap justify-content-center gap-2" id="can-gauges">
+                                                    <div class="can-gauge-wrap" data-color="#5b9bd5">
+                                                        <div class="can-gauge-title">Speed</div>
+                                                        <svg viewBox="0 0 120 120" class="can-gauge" id="gauge-speed">
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#dee2e6" stroke-width="6" stroke-linecap="round"/>
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#5b9bd5" stroke-width="6" stroke-linecap="round" class="gauge-arc" stroke-dasharray="0 999"/>
+                                                            <path d="M 58 62 L 60 14 L 62 62 Z" fill="#e08080" class="gauge-needle" transform="rotate(-135 60 60)"/>
+                                                            <circle cx="60" cy="60" r="4" fill="#495057"/>
+                                                        </svg>
+                                                        <div class="can-gauge-val" id="val-speed-can">0</div>
+                                                        <div class="can-gauge-unit">km/h</div>
+                                                    </div>
+                                                    <div class="can-gauge-wrap" data-color="#70ad47">
+                                                        <div class="can-gauge-title">RPM</div>
+                                                        <svg viewBox="0 0 120 120" class="can-gauge" id="gauge-rpm">
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#dee2e6" stroke-width="6" stroke-linecap="round"/>
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#70ad47" stroke-width="6" stroke-linecap="round" class="gauge-arc" stroke-dasharray="0 999"/>
+                                                            <path d="M 58 62 L 60 14 L 62 62 Z" fill="#e08080" class="gauge-needle" transform="rotate(-135 60 60)"/>
+                                                            <circle cx="60" cy="60" r="4" fill="#495057"/>
+                                                        </svg>
+                                                        <div class="can-gauge-val" id="val-rpm">0</div>
+                                                        <div class="can-gauge-unit">rpm</div>
+                                                    </div>
+                                                    <div class="can-gauge-wrap" data-color="#ed7d31">
+                                                        <div class="can-gauge-title">Coolant</div>
+                                                        <svg viewBox="0 0 120 120" class="can-gauge" id="gauge-coolant">
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#dee2e6" stroke-width="6" stroke-linecap="round"/>
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#ed7d31" stroke-width="6" stroke-linecap="round" class="gauge-arc" stroke-dasharray="0 999"/>
+                                                            <path d="M 58 62 L 60 14 L 62 62 Z" fill="#e08080" class="gauge-needle" transform="rotate(-135 60 60)"/>
+                                                            <circle cx="60" cy="60" r="4" fill="#495057"/>
+                                                        </svg>
+                                                        <div class="can-gauge-val" id="val-coolant">0</div>
+                                                        <div class="can-gauge-unit">&deg;C</div>
+                                                    </div>
+                                                    <div class="can-gauge-wrap" data-color="#d4a0a0">
+                                                        <div class="can-gauge-title">Oil Temp</div>
+                                                        <svg viewBox="0 0 120 120" class="can-gauge" id="gauge-oil">
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#dee2e6" stroke-width="6" stroke-linecap="round"/>
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#d4a0a0" stroke-width="6" stroke-linecap="round" class="gauge-arc" stroke-dasharray="0 999"/>
+                                                            <path d="M 58 62 L 60 14 L 62 62 Z" fill="#e08080" class="gauge-needle" transform="rotate(-135 60 60)"/>
+                                                            <circle cx="60" cy="60" r="4" fill="#495057"/>
+                                                        </svg>
+                                                        <div class="can-gauge-val" id="val-oil-temp">0</div>
+                                                        <div class="can-gauge-unit">&deg;C</div>
+                                                    </div>
+                                                    <div class="can-gauge-wrap" data-color="#9b8ec4">
+                                                        <div class="can-gauge-title">Fuel</div>
+                                                        <svg viewBox="0 0 120 120" class="can-gauge" id="gauge-fuel">
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#dee2e6" stroke-width="6" stroke-linecap="round"/>
+                                                            <path d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" fill="none" stroke="#9b8ec4" stroke-width="6" stroke-linecap="round" class="gauge-arc" stroke-dasharray="0 999"/>
+                                                            <path d="M 58 62 L 60 14 L 62 62 Z" fill="#e08080" class="gauge-needle" transform="rotate(-135 60 60)"/>
+                                                            <circle cx="60" cy="60" r="4" fill="#495057"/>
+                                                        </svg>
+                                                        <div class="can-gauge-val" id="val-fuel">0</div>
+                                                        <div class="can-gauge-unit">%</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <!-- Right side: Steering + Controls -->
+                                            <div class="col-lg-5">
+                                                <div class="d-flex flex-column align-items-center gap-2">
+                                                    <!-- Steering wheel -->
+                                                    <div class="can-gauge-title" style="margin-bottom:-2px">Steering</div>
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <!-- Turn signal LEFT -->
+                                                        <svg width="28" height="28" viewBox="0 0 28 28" id="turn-left" class="can-turn-arrow">
+                                                            <polygon points="4,14 16,4 16,10 24,10 24,18 16,18 16,24" fill="#ccc"/>
+                                                        </svg>
+                                                        <!-- Steering wheel SVG -->
+                                                        <div class="can-steering-wrap">
+                                                            <svg viewBox="0 0 100 100" class="can-steering" id="steering-wheel">
+                                                                <circle cx="50" cy="50" r="42" fill="none" stroke="#8e9aab" stroke-width="7"/>
+                                                                <circle cx="50" cy="50" r="10" fill="none" stroke="#8e9aab" stroke-width="3"/>
+                                                                <circle cx="50" cy="50" r="6" id="brake-light" fill="#4a1a1a" opacity="0.5" style="transition:fill 0.15s,opacity 0.15s"/>
+                                                                <line x1="50" y1="8" x2="50" y2="40" stroke="#8e9aab" stroke-width="3" stroke-linecap="round"/>
+                                                                <line x1="14" y1="68" x2="41" y2="54" stroke="#8e9aab" stroke-width="3" stroke-linecap="round"/>
+                                                                <line x1="86" y1="68" x2="59" y2="54" stroke="#8e9aab" stroke-width="3" stroke-linecap="round"/>
+                                                            </svg>
+                                                        </div>
+                                                        <!-- Turn signal RIGHT -->
+                                                        <svg width="28" height="28" viewBox="0 0 28 28" id="turn-right" class="can-turn-arrow">
+                                                            <polygon points="24,14 12,4 12,10 4,10 4,18 12,18 12,24" fill="#ccc"/>
+                                                        </svg>
+                                                    </div>
+                                                    <div class="can-gauge-val" id="val-steering" style="margin-top:-4px">0.0&deg;</div>
+                                                    <div class="can-gauge-unit" style="margin-top:-6px">degrees</div>
+                                                    <!-- Throttle & Brake bars -->
+                                                    <div class="w-100 px-2">
+                                                        <div class="d-flex gap-3">
+                                                            <div class="flex-fill">
+                                                                <small class="d-block" style="font-size:.75rem;color:#212529;">Throttle</small>
+                                                                <div class="progress" style="height:14px"><div id="can-throttle" class="progress-bar bg-info" style="width:0%">0%</div></div>
+                                                            </div>
+                                                            <div class="flex-fill">
+                                                                <small class="d-block" style="font-size:.75rem;color:#212529;">Brake</small>
+                                                                <div class="progress" style="height:14px"><div id="can-brake" class="progress-bar" style="width:0%;background-color:#82b89e">0%</div></div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <!-- Doors -->
+                                                    <div>
+                                                        <div class="can-gauge-title" style="text-align:center;margin-bottom:3px">Doors</div>
+                                                        <div class="d-flex gap-3 align-items-center">
+                                                            <div class="can-door-wrap">
+                                                                <div class="can-door-dot" id="door-front"></div>
+                                                                <small>Front</small>
+                                                            </div>
+                                                            <div class="can-door-wrap">
+                                                                <div class="can-door-dot" id="door-middle"></div>
+                                                                <small>Middle</small>
+                                                            </div>
+                                                            <div class="can-door-wrap">
+                                                                <div class="can-door-dot" id="door-rear"></div>
+                                                                <small>Rear</small>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Export Panel -->
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header fw-bold" style="background-color:#e0d4f0;color:#212529;">Video Export</div>
+                            <div class="card-body">
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-6 col-md-3 col-lg-2">
+                                        <label class="form-label">Camera</label>
+                                        <select id="exp-cam" class="form-select form-select-sm"></select>
+                                    </div>
+                                    <div class="col-6 col-md-4 col-lg-3">
+                                        <label class="form-label">Start (local time)</label>
+                                        <input type="datetime-local" id="exp-start" class="form-control form-control-sm" step="1">
+                                    </div>
+                                    <div class="col-6 col-md-4 col-lg-3">
+                                        <label class="form-label">End (local time)</label>
+                                        <input type="datetime-local" id="exp-end" class="form-control form-control-sm" step="1">
+                                    </div>
+                                    <div class="col-4 col-md-2 col-lg-1">
+                                        <label class="form-label">Codec</label>
+                                        <select id="exp-codec" class="form-select form-select-sm">
+                                            <option value="h265" selected>H.265</option>
+                                            <option value="h264">H.264</option>
+                                            <option value="mjpeg">MJPEG</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-4 col-md-2 col-lg-1">
+                                        <label class="form-label">CRF</label>
+                                        <input type="number" id="exp-crf" class="form-control form-control-sm" value="36" min="0" max="51">
+                                    </div>
+                                    <div class="col-4 col-md-2 col-lg-2">
+                                        <button id="btn-export" class="btn btn-primary btn-sm w-100" onclick="requestExport()">Export</button>
+                                    </div>
+                                </div>
+                                <div id="export-progress" class="mt-3 d-none">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="spinner-border spinner-border-sm text-primary" id="export-spinner"></div>
+                                        <span id="export-status-text">--</span>
+                                    </div>
+                                    <div class="progress mt-2" style="height:8px;">
+                                        <div id="export-bar" class="progress-bar" style="width:0%"></div>
+                                    </div>
+                                </div>
+                                <div class="mt-3">
+                                    <small class="text-muted">Exported files</small>
+                                    <div id="export-files" class="mt-1"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ TAB 2: DRM Monitor ═══ -->
+        <div class="tab-pane fade" id="tab-drm" role="tabpanel">
+            <div class="drm-wrapper">
+                <div class="container-fluid px-2 pt-2 drm-main">
+
+                    <!-- Row 1: Context (left) + Scenarios + Reports/Videos (right) -->
+                    <div class="row g-2 mb-2" style="height:520px">
+                        <div class="col-lg-4 d-flex flex-column" style="height:100%">
+                            <div class="card drm-card" style="flex:0 0 auto">
+                                <div class="card-body py-2 px-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="drm-label">Doors</span>
+                                        <span id="ctx-doors" class="badge bg-secondary">--</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="drm-label">Motion</span>
+                                        <span id="ctx-motion" class="fw-bold">--</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="drm-label">Speed</span>
+                                        <span id="ctx-speed" class="fw-bold" style="font-variant-numeric:tabular-nums;display:inline-block;min-width:9ch;text-align:right">0.0 km/h</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="drm-label">Incident</span>
+                                        <span id="ctx-incident" class="badge bg-secondary">--</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="drm-label">Accel</span>
+                                        <span id="ctx-accel" class="fw-bold" style="font-variant-numeric:tabular-nums;display:inline-block;min-width:9ch;text-align:right">--</span>
+                                    </div>
+                                    <hr class="my-1">
+                                    <div class="d-flex justify-content-between align-items-center mb-1" style="font-family:monospace;font-variant-numeric:tabular-nums;font-size:.72rem;white-space:nowrap;color:#8a9199"><span class="drm-label" style="color:#8bb4d9;flex-shrink:0">Passengers</span><span id="ctx-passengers" style="text-align:right">ERR&nbsp;-- IN&nbsp;-- OUT&nbsp;-- Salon&nbsp;-- Accur&nbsp;--%</span></div>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="drm-label">Uptime</span>
+                                        <b id="ctx-uptime" style="font-variant-numeric:tabular-nums;color:#c8d0d8;font-size:.8rem">--:--:--</b>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="drm-label">Event Switches</span>
+                                        <b id="ctx-prio-changes" style="color:#c8d0d8;font-size:.8rem">--</b>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="drm-label">Incidents</span>
+                                        <b id="ctx-inc-count" style="color:#c8d0d8;font-size:.8rem">--</b>
+                                    </div>
+                                    <div class="d-flex justify-content-end mt-1">
+                                        <span class="drm-label">&nbsp;</span>
+                                        <span id="btn-counting-view" class="badge bg-secondary"
+                                              style="cursor:pointer;user-select:none"
+                                              onclick="toggleCountingView()"><span style="background:#0d6efd;color:#fff;padding:2px 8px;border-radius:4px;font-size:.7rem">Counting view</span></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Counting visualization area — same height as indicators card -->
+                            <div id="counting-view-panel" style="flex:1 0 0;min-height:200px;margin-top:4px;position:relative;border-radius:6px;overflow:hidden;background:#1a1d21;border:1px solid rgba(255,255,255,0.15)">
+                                <button onclick="toggleCountingView()" id="counting-close-btn" style="display:none;position:absolute;top:4px;right:8px;z-index:2;background:none;border:none;color:#aaa;font-size:32px;cursor:pointer;line-height:1;padding:0" title="Close">&times;</button>
+                                <canvas id="counting-canvas" style="width:100%;height:100%;display:block"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-lg-8 d-flex flex-column gap-2">
+                            <!-- Scenario buttons + progress bar -->
+                            <div class="card drm-card">
+                                <div class="card-body py-1 px-3" style="padding-bottom:3px!important">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <button class="btn btn-outline-primary btn-sm scenario-btn" onclick="startScenario(1)" data-id="1">
+                                            <b>City Route</b> <small class="d-none d-xl-inline text-muted">stops, doors</small>
+                                        </button>
+                                        <button class="btn btn-outline-danger btn-sm scenario-btn" onclick="startScenario(2)" data-id="2">
+                                            <b>Incident</b> <small class="d-none d-xl-inline text-muted">sev 2-4</small>
+                                        </button>
+                                        <button class="btn btn-outline-warning btn-sm scenario-btn" onclick="startScenario(3)" data-id="3">
+                                            <b>Rush Hour</b> <small class="d-none d-xl-inline text-muted">freq stops</small>
+                                        </button>
+                                        <button class="btn btn-outline-danger btn-sm scenario-btn scenario-accident" onclick="startScenario(4)" data-id="4">
+                                            <b>Road Accident</b> <small class="d-none d-xl-inline text-muted">collision</small>
+                                        </button>
+                                        <button class="btn btn-secondary btn-sm" onclick="stopScenario()" id="btn-stop-scenario" disabled>
+                                            Stop
+                                        </button>
+                                        <button class="btn btn-secondary btn-sm" onclick="openEventReport()" id="btn-event-report">
+                                            Report
+                                        </button>
+                                        <span class="vr mx-1"></span>
+                                        <span id="scenario-status" class="fw-bold" style="font-size:.85rem">No scenario</span><span id="accident-dot" class="accident-dot d-none" style="margin-left:4px"></span>
+                                    </div>
+                                    <div class="progress" style="height:4px;margin-top:2px">
+                                        <div id="scenario-progress" class="progress-bar" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Incident Reports + Videos -->
+                            <div class="row g-2 flex-grow-1">
+                                <div class="col-6">
+                                    <div class="card drm-card h-100">
+                                        <div class="card-header bg-dark text-white py-0 px-2" style="font-size:.8rem">Incident Reports</div>
+                                        <div class="card-body p-1" id="drm-report-list" style="overflow:auto;max-height:430px">
+                                            <span class="text-muted" style="font-size:.75rem">No reports</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="card drm-card h-100">
+                                        <div class="card-header bg-dark text-white py-0 px-2" style="font-size:.8rem">Incident Videos</div>
+                                        <div class="card-body p-1" id="drm-video-list" style="overflow:auto;max-height:430px">
+                                            <span class="text-muted" style="font-size:.75rem">No videos</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 2: CPU / GPU / RAM bars -->
+                    <div class="row g-2 mb-2">
+                        <div class="col-12">
+                            <div class="card drm-card">
+                                <div class="card-header bg-dark text-white py-1 px-3 d-flex align-items-center justify-content-between">
+                                    <span style="font-size:.85rem">CPU</span>
+                                    <span id="drm-cpu-total" class="text-nowrap" style="font-size:.75rem">--</span>
+                                </div>
+                                <div id="drm-cpu-bar" class="cpu-stacked-bar" style="height:22px;border-radius:0"></div>
+                                <div id="drm-cpu-legend" class="d-flex flex-wrap gap-2 px-3 py-1" style="min-height:22px"></div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="card drm-card">
+                                <div class="card-header bg-dark text-white py-1 px-3 d-flex align-items-center justify-content-between">
+                                    <span style="font-size:.85rem">GPU</span>
+                                    <span id="gpu-total" class="text-nowrap" style="font-size:.75rem">--</span>
+                                </div>
+                                <div id="gpu-summary-bar" class="cpu-stacked-bar" style="height:22px;border-radius:0"></div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="card drm-card">
+                                <div class="card-header bg-dark text-white py-1 px-3 d-flex align-items-center justify-content-between">
+                                    <span style="font-size:.85rem">RAM</span>
+                                    <span id="ram-total" class="text-nowrap" style="font-size:.75rem">--</span>
+                                </div>
+                                <div id="ram-summary-bar" class="cpu-stacked-bar" style="height:22px;border-radius:0"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Process table + Event Log -->
+                    <div class="drm-main-row">
+                        <div class="drm-proc-col">
+                            <div class="card drm-card flex-grow-1 d-flex flex-column" style="min-width:0">
+                                <div class="card-header bg-dark text-white py-1 px-3" style="font-size:.85rem">Processes</div>
+                                <div class="flex-grow-1" style="overflow-y:auto;min-width:0">
+                                    <table class="table table-sm table-hover mb-0 drm-proc-table" style="width:100%;table-layout:fixed">
+                                        <colgroup>
+                                            <col style="width:26px">
+                                            <col style="width:120px">
+                                            <col style="width:55px">
+                                            <col style="width:95px">
+                                            <col style="width:100px">
+                                            <col style="width:100px">
+                                            <col style="width:100px">
+                                            <col style="width:100px">
+                                            <col style="width:140px">
+                                        </colgroup>
+                                        <thead class="sticky-top bg-white">
+                                            <tr>
+                                                <th></th>
+                                                <th>Name</th>
+                                                <th class="text-end">PID</th>
+                                                <th>Status</th>
+                                                <th class="text-end">CPU</th>
+                                                <th class="text-end">GPU</th>
+                                                <th class="text-end">RAM</th>
+                                                <th class="text-end">I/O</th>
+                                                <th>Task</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="proc-table-body">
+                                            <tr><td colspan="9" class="text-center text-muted py-4">Waiting for data...</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="drm-log-col">
+                            <div class="card drm-card flex-grow-1 d-flex flex-column">
+                                <div class="card-header bg-dark text-white py-1 px-3" style="font-size:.85rem">Event Log</div>
+                                <div id="drm-log" class="drm-log-container flex-grow-1">
+                                    <div class="text-center text-muted p-3">Waiting for events...</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Mobile App Download Banner (shown on mobile devices) -->
+    <div id="app-banner" class="d-none position-fixed bottom-0 start-0 end-0 p-3" style="z-index:1050; background: linear-gradient(135deg, #1565C0, #0D47A1);">
+        <div class="d-flex align-items-center justify-content-between text-white">
+            <div class="d-flex align-items-center gap-2">
+                <span style="font-size: 1.5rem;">📱</span>
+                <div>
+                    <div class="fw-bold">Telemetry Mobile App</div>
+                    <small class="opacity-75" id="banner-subtitle">Real-time monitoring on your phone</small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a id="banner-download-btn" href="#" class="btn btn-light btn-sm fw-bold">Download</a>
+                <button onclick="dismissAppBanner()" class="btn-close btn-close-white" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Format Storage Modal — auto-triggered on invalid disk -->
+    <div class="modal fade" id="formatModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-light border-warning">
+                <div class="modal-header border-warning">
+                    <h5 class="modal-title text-warning">Storage Disk Problem</h5>
+                </div>
+                <div class="modal-body">
+                    <p id="format-modal-reason" class="mb-3" style="font-size:1.05rem"></p>
+                    <p class="text-secondary mb-3">Telemetry recording requires a formatted disk. All existing data on the disk will be erased.</p>
+                    <div class="mb-3">
+                        <label for="format-password" class="form-label">Enter password to confirm:</label>
+                        <input type="password" class="form-control bg-dark text-light border-secondary" id="format-password"
+                               placeholder="Password" autocomplete="off"
+                               onkeydown="if(event.key==='Enter'){doFormatStorage()}">
+                        <div id="format-pwd-error" class="text-danger mt-1" style="display:none;font-size:.85rem">Wrong password</div>
+                    </div>
+                    <div id="format-progress" style="display:none">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="spinner-border spinner-border-sm text-warning"></div>
+                            <span>Formatting...</span>
+                        </div>
+                    </div>
+                    <div id="format-result" style="display:none" class="mt-2"></div>
+                </div>
+                <div class="modal-footer border-warning" id="format-modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-warning" id="btn-format-confirm" onclick="doFormatStorage()">Format</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile App QR Code Modal -->
+    <div class="modal fade" id="qrModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content text-center">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title w-100">Telemetry Mobile</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body pt-1 pb-3">
+                    <div id="qr-container"></div>
+                    <p class="mt-2 mb-1" style="font-size:.85rem; color:#555;">Scan with your phone camera</p>
+                    <small id="app-version-label" class="text-muted"></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error display -->
+    <div id="js-error" class="alert alert-danger m-3 d-none" role="alert"></div>
+
+    <script src="static/vendor/bootstrap.bundle.min.js"></script>
+    <script src="static/vendor/mqtt.min.js"></script>
+    <script src="static/vendor/pako.min.js"></script>
+    <script src="static/vendor/leaflet.js"></script>
+    <script src="static/vendor/chart.umd.min.js"></script>
+    <script src="static/vendor/qrcode.min.js"></script>
+    <script src="static/js/dashboard.js?v=81"></script>
+    <script src="static/js/drm.js?v=81"></script>
+    <script>
+        window.onerror = function(msg, url, line) {
+            var el = document.getElementById("js-error");
+            if (el) { el.textContent = "JS Error: " + msg + " (line " + line + ")"; el.classList.remove("d-none"); }
+        };
+    </script>
+    <script>
+        // ─── Mobile App Banner & QR Code ─────────────────────────────
+        var _appData = null;
+        var _isAndroid = /Android/i.test(navigator.userAgent);
+        var _isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        var _isMobile = _isAndroid || _isIOS;
+
+        (function() {
+            var dismissed = localStorage.getItem('app-banner-dismissed');
+
+            fetch('api/app/version').then(function(r) {
+                if (!r.ok) return;
+                return r.json();
+            }).then(function(data) {
+                if (!data) return;
+                _appData = data;
+
+                // Configure banner for mobile
+                if (_isMobile && !dismissed) {
+                    var btn = document.getElementById('banner-download-btn');
+                    if (_isAndroid && data.android) {
+                        btn.href = data.android.url;
+                        btn.textContent = 'Download APK';
+                    } else if (_isIOS && data.ios) {
+                        btn.href = data.ios.url;
+                        btn.textContent = 'Install App';
+                    }
+                    document.getElementById('app-banner').classList.remove('d-none');
+                }
+
+                // Version label
+                var label = document.getElementById('app-version-label');
+                if (label && data.version) {
+                    label.textContent = 'Version ' + data.version;
+                }
+            }).catch(function() {});
+        })();
+
+        function dismissAppBanner() {
+            document.getElementById('app-banner').classList.add('d-none');
+            localStorage.setItem('app-banner-dismissed', Date.now());
+        }
+
+        function showMobileAppModal() {
+            var modal = new bootstrap.Modal(document.getElementById('qrModal'));
+            var container = document.getElementById('qr-container');
+            var data = _appData || {};
+
+            if (!data.android || !data.android.url) {
+                container.innerHTML = '<div class="text-muted py-4">No app available</div>';
+                modal.show();
+                return;
+            }
+
+            var apkUrl = window.location.href.replace(/[?#].*$/, '').replace(/\/?$/, '/') + data.android.url;
+            container.innerHTML = '<div class="text-muted py-3">Loading...</div>';
+            modal.show();
+
+            container.innerHTML = '';
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(container, {
+                    text: apkUrl,
+                    width: 260,
+                    height: 260
+                });
+            } else {
+                container.innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=' + encodeURIComponent(apkUrl) + '" alt="QR" width="260" height="260">';
+            }
+        }
+    </script>
+
+    <!-- Info Modal -->
+    <div class="modal fade" id="infoModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-scrollable" style="max-width:1200px">
+            <div class="modal-content bg-dark text-light">
+                <div class="modal-header border-secondary">
+                    <h4 class="modal-title">VSTS — Video Surveillance and Telemetry System</h4>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" style="font-size:1.35rem;line-height:1.7;padding:24px 32px">
+                    <p><b>VSTS (Video Surveillance and Telemetry System)</b> is a real-time telemetry and video surveillance platform designed for public transport. It collects GPS, IMU, passenger counting, camera feeds, and system health data from onboard hardware and streams it to this dashboard via MQTT.</p>
+
+                    <h6 class="text-info mt-3">Operator &amp; Bus Selection</h6>
+                    <p>Use the <b>Operator</b> and <b>Bus ID</b> dropdown buttons in the header bar to select the fleet operator and vehicle. Currently only <b>Example Transit / DEMO-001</b> is active (connected to the demo stand). Other operators and buses are shown as inactive placeholders for future fleet expansion.</p>
+
+                    <h6 class="text-info mt-3">Starting / Stopping the System</h6>
+                    <p>Use the <b>Start</b> / <b>Stop</b> buttons in the header bar. Starting launches onboard processes in dependency order: emitters &rarr; daemon &rarr; DRM manager &amp; MQTT export. The button shows <b>Waiting&hellip;</b> during the operation and restores after the process log overlay closes. Stopping kills all processes and cleans up sockets, locks, and DRM state files. The <b>Started/Stopped</b> indicator and <b>Active Processes</b> counter in the header show the current state. SSH commands are verified against the expected hostname to prevent accidental execution on the wrong machine.</p>
+
+                    <h6 class="text-info mt-3">Data Emitters</h6>
+                    <p>Emitters are onboard services that generate and publish real-time data streams via the daemon:</p>
+                    <ul>
+                        <li><b>Video Emitter</b> &mdash; emulates up to 30 IP cameras, streaming H.264/H.265 video via RTP to the daemon&rsquo;s TCP ports (8554&ndash;8583). The daemon receives and records the data.</li>
+                        <li><b>Telemetry Emitter</b> &mdash; generates synchronized telemetry data: GPS (UBX-NAV-PVT to FIFO, 10&nbsp;Hz) is the master clock &mdash; CAN bus signals (speed, RPM, throttle, brake, steering, doors, turn signals) and sensor data (IMU, temperature, humidity, CO2) all derive from GPS speed and heading. Turn signals activate automatically when steering exceeds &plusmn;10&deg;. Hazard lights activate only during incident events, not at regular stops.</li>
+                        <li><b>Depth Emitter</b> &mdash; simulates an overhead Intel RealSense D457 depth camera at 640&times;480 @ 15&nbsp;fps and streams depth frames to the passenger counter over TCP.</li>
+                        <li><b>System Monitor</b> &mdash; reports CPU, RAM, disk, temperature, and network metrics for the health panel.</li>
+                    </ul>
+
+                    <h6 class="text-info mt-3">Passenger Counter</h6>
+                    <p>Uses a depth camera (D457) mounted above the door. The pipeline: depth frames &rarr; foreground segmentation &rarr; blob detection (Union-Find) &rarr; centroid tracking (greedy matching + EMA smoothing) &rarr; line-crossing detection (hysteresis). IN/OUT counts and salon occupancy are displayed in the Telemetry tab and on the map popup.</p>
+                    <p>In demo mode the counter reads a synthesized depth stream from the <b>Depth Emitter</b>, which generates centroid trajectories on a virtual Intel D435 camera. The stream uses the native <b>Z16</b> pixel format (16-bit depth per pixel), fully matching the real sensor data format.</p>
+
+                    <h6 class="text-info mt-3">Counting View</h6>
+                    <p>The <b>Counting view</b> button (blue, in the context card footer) opens a real-time canvas visualization of the passenger counting pipeline. It shows blobs (detected passengers) moving through a horizontal crossing line. Blobs entering from the top cross the line downward (IN), from the bottom upward (OUT). Each blob has a unique ID and color trail. The visualization is driven by MQTT <code>counting/state</code> data: new IN/OUT events spawn animated blobs, and <code>blob_count</code> maintains background hover blobs near the line. Closing the panel (via the &times; button or the <b>Close window</b> toggle) stops the animation loop. When the counting view is active, the counting process resource usage reflects the additional GPU/CPU overhead of the visualization renderer.</p>
+
+                    <h6 class="text-info mt-3">Camera Surveillance</h6>
+                    <p>Up to 30 IP cameras stream H.264/H.265 video. The Video Emitter sends <b>RTP packets</b> to the Video Surveillance Daemon&rsquo;s TCP ports (8554&ndash;8583). The daemon writes to <b>RAW storage on an unformatted block device</b> &mdash; all data areas (video, audio, telemetry) operate as ring buffers that automatically overwrite the oldest data when full. Each packet is indexed with <b>triple-redundant index tables</b> (A/B/C checkpoint). The <b>Timeline (TL)</b> maintains a bitwise data-presence map at 10&nbsp;ms granularity for fast random-access retrieval.</p>
+                    <p>Each camera indicator shows a live snapshot updated every few seconds. Clicking a camera toggles the corresponding video stream on the emitter. Cameras can be enabled/disabled individually or all at once via the <b>Cameras</b> panel.</p>
+
+                    <h6 class="text-info mt-3">DRM &mdash; Dynamic Resource Manager</h6>
+                    <p>DRM is a dynamic resource manager that distributes system resources between onboard processes based on their priority according to system event triggers: vehicle stop/movement, door open/close, incident detection, driver panic button, etc. The maximum system load is maintained at <b>7.5 out of 8 CPU cores</b>, leaving headroom for the OS and critical services.</p>
+                    <p>DRM manages two types of processes:</p>
+                    <ul>
+                        <li><b>Real processes</b> &mdash; actual running services (Video Surveillance Daemon, video/telemetry/depth emitters, passenger counter, MQTT export). Their CPU and memory usage is measured directly from the OS.</li>
+                        <li><b>Virtual processes</b> &mdash; placeholders for external or planned services that are not managed by DRM directly. Resources are allocated to virtual processes according to their <b>estimated consumption</b>, ensuring accurate budget accounting even when the process runs outside DRM supervision.</li>
+                    </ul>
+                    <p>The <b>DRM Monitor</b> tab shows all processes (real and virtual) with CPU/memory usage, uptime, and restart counts.</p>
+
+                    <h6 class="text-info mt-3">DRM Scenarios</h6>
+                    <p>Scenario buttons simulate real-world events to test resource reallocation. Each scenario runs for 20 minutes with a progress bar. The <b>Stop</b> button cancels the active scenario.</p>
+                    <ul>
+                        <li><b>City Route</b> &mdash; regular 10-stop route with door openings, passenger boarding, and travel intervals.</li>
+                        <li><b>Incident</b> &mdash; emergency event (severity 2&ndash;4) that triggers camera priority boost, recording escalation, and telemetry rate increase.</li>
+                        <li><b>Rush Hour</b> &mdash; frequent stops with high passenger load, stressing the counting pipeline and video streams.</li>
+                        <li><b>Road Accident</b> &mdash; collision at ~5:00 triggers the 1.5g event recorder (black box). The GPS marker blinks red until the scenario ends. Click <b>Report</b> to view acceleration/gyro/speed charts and export an XLSX report. Use <b>Save Video Report</b> in the modal to export incident camera clips to the <b>Incident Videos</b> table.</li>
+                    </ul>
+                    <p>The <b>Incident Reports</b> and <b>Incident Videos</b> tables (right of the context card) show saved event data. Reports are XLSX spreadsheets with acceleration charts; videos are MKV clips from selected cameras around the collision time.</p>
+                    <p>The Depth Emitter generates a unique centroid trajectory pattern for each scenario, varying the number and speed of virtual passengers to match the expected conditions.</p>
+
+                    <h6 class="text-info mt-3">Incident Workflow</h6>
+                    <p>When a collision or panic-button event occurs, the system follows a multi-stage incident pipeline:</p>
+                    <ol>
+                        <li><b>Collision detection</b> &mdash; the onboard <b>Event Recorder</b> (black box) continuously monitors 3-axis accelerometer and gyroscope data at 10&nbsp;Hz. Five trigger types are supported: hard braking (0.6g), collision (1.0g), hard acceleration (0.6g), rollover (30&deg;), and manual. When triggered, the recorder saves <b>30&nbsp;s of pre-trigger</b> and <b>20&nbsp;s of post-trigger</b> data (accel XYZ, gyro XYZ, speed, timestamp) &mdash; 50&nbsp;s total per event. Up to 20 events are stored in a circular buffer (~320&nbsp;KB). Minimum 30&nbsp;s debounce between triggers.</li>
+                        <li><b>Incident report generation</b> &mdash; after post-capture completes, the daemon signals the DRM scenario engine, which spawns <b>incident_report</b> to generate a timestamped CSV report from the recorded event block. The Go web server converts this to an XLSX spreadsheet with formatted acceleration/speed charts.</li>
+                        <li><b>Dashboard notification</b> &mdash; the GPS marker blinks <span style="color:#dc3545">red</span> on the map. The <b>Alarm</b> indicator in the header bar activates (blinking red dot in the mobile app; pulsing marker on the web map).</li>
+                        <li><b>Interactive report</b> &mdash; click the <b>Report</b> button (or <b>Reports</b> in the mobile app) to open interactive charts: acceleration (g), angular velocity (&deg;/s), and speed (km/h) vs. time. A vertical red trigger line marks the collision moment. Use the event selector dropdown to browse all recorded events.</li>
+                        <li><b>Incident video export</b> &mdash; from the report view, click the <b>camera</b> icon to select cameras (1&ndash;20) and export MKV clips covering the collision window. The server extracts raw video from the recording archive, decodes with FFmpeg, and muxes into MKV. Exported videos appear in the <b>Incident Videos</b> table.</li>
+                        <li><b>Save &amp; share</b> &mdash; CSV/XLSX reports and MKV videos can be downloaded, deleted, or shared (mobile app uses the system share sheet).</li>
+                    </ol>
+                    <p>In the <b>Road Accident</b> demo scenario, the collision occurs at ~5:00 with a 6g acceleration spike. After impact the vehicle stops, hazard lights activate, doors open for evacuation, and the full incident pipeline runs automatically.</p>
+
+                    <h6 class="text-info mt-3">Map &amp; GPS</h6>
+                    <p>The map shows the bus position in real time with a trail of up to 1500 recent points. The popup displays speed, heading, passenger counts, and satellite info. GPS is the master timing source &mdash; all CAN and sensor data are synchronized to GPS speed. In production, GPS data comes from a u-blox GNSS receiver (DGPS); on the demo stand, from the Telemetry Emitter. During a Road Accident scenario the marker blinks red to indicate an active emergency. The <b>D457</b> indicator in the camera grid shows the depth emitter status &mdash; click to toggle on/off.</p>
+
+                    <h6 class="text-info mt-3">RSSI (Cellular Signal)</h6>
+                    <p>The dashboard displays real-time cellular signal strength (RSSI) in the status panel, polled at 1&nbsp;Hz. In production this reads AT+CSQ from the LTE modem; on the demo stand it uses an emulated JSON source.</p>
+
+                    <h6 class="text-info mt-3">Timelapse Video Export</h6>
+                    <p>The <b>Timelapse</b> panel lets you export time-compressed video from any camera for a given time range. Select camera, start/end timestamps, and speed multiplier (2&times;&ndash;9&times;). The server fetches raw H.265 chunks from the recording archive, decodes them with multi-threaded FFmpeg (up to 6 threads) using GPU acceleration, re-encodes at the target speed via VAAPI, and muxes into an MKV (H.265 video + Opus audio + ASS telemetry subtitles).</p>
+
+                    <h6 class="text-info mt-3">Mobile App</h6>
+                    <p>The VSTS mobile companion app (Android/iOS) provides the same real-time data on your phone. Download it via the <b>📱 App</b> button in the header &mdash; scan the QR code or tap the direct link. The app auto-updates when a new version is available on the server.</p>
+
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        function showInfoModal() {
+            new bootstrap.Modal(document.getElementById('infoModal')).show();
+        }
+    </script>
+
+    <!-- Event Report Modal (Black Box Data) -->
+    <div class="modal fade" id="eventReportModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content bg-dark text-white">
+                <div class="modal-header py-2 border-secondary">
+                    <h6 class="modal-title" id="eventReportTitle">Incident Report</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3" style="overflow-y:auto">
+                    <div id="eventReportLoading" class="text-center py-4">
+                        <div class="spinner-border text-info" role="status"></div>
+                        <p class="mt-2 text-muted">Loading event data from black box...</p>
+                    </div>
+                    <div id="eventReportContent" class="d-none">
+                        <!-- Event selector dropdown -->
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2" style="row-gap:4px">
+                            <select id="evt-selector" class="form-select bg-dark text-white border-secondary" style="width:auto;min-width:520px;font-variant-numeric:tabular-nums;font-family:monospace;font-size:1.1rem;padding:.5rem .75rem">
+                                <option value="" selected>-- Select incident --</option>
+                            </select>
+                            <span id="evt-select-hint" class="text-warning d-none" style="font-size:.85rem">Select an incident from the list to view charts and details</span>
+                            <span><span class="text-muted">Type:</span> <b id="evt-type-badge">--</b></span>
+                            <span><span class="text-muted">Date:</span> <b id="evt-date">--</b></span>
+                            <span><span class="text-muted">Bus ID:</span> <b id="evt-bus-id">--</b></span>
+                            <span><span class="text-muted">Interval:</span> <b id="evt-interval">--</b></span>
+                            <span><span class="text-muted">Severity:</span> <b id="evt-severity">--</b></span>
+                            <span><span class="text-muted">Duration:</span> <b id="evt-duration">--</b>s</span>
+                            <span><span class="text-muted">Pre:</span> <b id="evt-pre">--</b></span>
+                            <span><span class="text-muted">Post:</span> <b id="evt-post">--</b></span>
+                            <span><span class="text-muted">Rate:</span> <b id="evt-rate">--</b> Hz</span>
+                            <span class="vr mx-1"></span>
+                            <button class="btn btn-success btn-sm py-0" onclick="incidentSaveReport()" id="btn-save-report" disabled>Save Report</button>
+                            <button class="btn btn-primary btn-sm py-0" onclick="incidentSaveWithVideo()" id="btn-save-video" disabled>Save Video Report</button>
+                            <span id="incident-save-status" class="text-muted" style="font-size:.8rem"></span>
+                        </div>
+                        <!-- Camera selection grid (shown below buttons, over charts) -->
+                        <div id="incident-cam-panel" class="d-none mb-2">
+                            <div class="d-flex align-items-center mb-1">
+                                <span class="text-muted fw-bold" style="font-size:.85rem">Select cameras for video export:</span>
+                            </div>
+                            <div id="incident-cam-grid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:400px">
+                            </div>
+                        </div>
+                        <!-- Charts area (hidden until incident selected) -->
+                        <div id="evt-charts-area" class="d-none mt-3">
+                            <!-- Chart: AX -->
+                            <div class="card bg-secondary mb-2" style="border:0">
+                                <div class="card-body p-2" style="height:28vh;min-height:200px">
+                                    <canvas id="evt-chart-accel"></canvas>
+                                </div>
+                            </div>
+                            <!-- Chart: AY -->
+                            <div class="card bg-secondary mb-2" style="border:0">
+                                <div class="card-body p-2" style="height:28vh;min-height:200px">
+                                    <canvas id="evt-chart-gyro"></canvas>
+                                </div>
+                            </div>
+                            <!-- Chart: Speed -->
+                            <div class="card bg-secondary mb-2" style="border:0">
+                                <div class="card-body p-2" style="height:28vh;min-height:200px">
+                                    <canvas id="evt-chart-speed"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer py-1 border-secondary">
+                    <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- CSV Preview Modal -->
+    <div class="modal fade" id="csvPreviewModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content bg-dark text-light">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title">Event Report Preview</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-2" id="csvPreviewBody"></div>
+                <div class="modal-footer py-1">
+                    <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

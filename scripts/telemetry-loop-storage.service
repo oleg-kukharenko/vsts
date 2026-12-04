@@ -1,0 +1,29 @@
+# Provides /dev/telemetry-storage from a file-backed loop device when the RAW
+# storage USB stick is not plugged into the stand. Without it telemetry.service
+# comes up with the daemon dead (see scripts/setup_loop_storage.sh).
+#
+# Ordered Before=telemetry.service so the device exists by the time the daemon
+# probes it. Harmless when the real stick IS attached: the script sees the udev
+# symlink and exits without touching anything.
+#
+# Install:
+#   sudo cp scripts/telemetry-loop-storage.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now telemetry-loop-storage
+
+[Unit]
+Description=File-backed RAW storage fallback for /dev/telemetry-storage
+Documentation=file:/home/vsts/vsts/scripts/setup_loop_storage.sh
+After=local-fs.target systemd-udev-settle.service
+Before=telemetry.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Adjust the path to your clone.
+ExecStart=/home/vsts/vsts/scripts/setup_loop_storage.sh
+# Deliberately no ExecStop: stopping this unit mid-session would yank the
+# device out from under a running daemon. Release it explicitly with
+# `sudo ./scripts/setup_loop_storage.sh --detach` after stopping telemetry.
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,2 @@
+# Anonymous clients on the VSTS listeners may use the telemetry/ tree only.
+topic readwrite telemetry/#

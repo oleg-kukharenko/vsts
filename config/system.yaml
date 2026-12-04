@@ -1,0 +1,196 @@
+# config/system.yaml — Telemetry PoC unified configuration
+# All system settings in one file. Loaded at daemon/tool startup.
+# Override config path: TL_CONFIG=/path/to/custom.yaml
+
+system:
+  name: "Telemetry PoC System"
+  version: "4.0.0"
+
+# =============================================================================
+# CAMERAS
+# =============================================================================
+cameras:
+  # count is determined automatically from the number of entries in streams[]
+  # Changing the number of streams after format requires TELEMETRY_FORMAT_STORAGE=1
+  base_port: 8554                # RTSP base port (cam1=8554, cam2=8555, ...)
+  emitter_host: "127.0.0.1"
+  rtsp_path: "/stream"
+  check_interval_ms: 15000       # availability check interval
+  check_timeout_ms: 2000         # TCP connect timeout
+  thread_sleep_us: 500000        # camera thread sleep (500ms)
+
+  # Per-camera stream configuration (up to 30 cameras)
+  # id: 1..30, codec: h264|h265, fps: frames/sec, bitrate: string, width/height: pixels
+  # Development: rtsp_url is auto-generated from base_port + index
+  # Production:  add rtsp_url per camera to point to the IP camera directly, e.g.:
+  #   - { id: 1, name: "Front", rtsp_url: "rtsp://192.0.2.101:554/stream",
+  #       codec: h265, fps: 15, bitrate: "2M", width: 1920, height: 1080 }
+  streams:
+    - { id: 1,  name: "Front View - Main",        codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 2,  name: "Rear View - Main",         codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 3,  name: "Left Side - Front",        codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 4,  name: "Right Side - Front",       codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 5,  name: "Left Side - Rear",         codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 6,  name: "Right Side - Rear",        codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 7,  name: "Driver Cabin - Face",      codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 8,  name: "Driver Cabin - Overview",   codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 9,  name: "Passenger Area - Front",   codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 10, name: "Passenger Area - Middle",  codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 11, name: "Passenger Area - Rear",    codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 12, name: "Doors - Front Entrance",   codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 13, name: "Doors - Rear Exit",        codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 14, name: "Ticket Validator Area",    codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 15, name: "Staircase View",           codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 16, name: "Overhead Storage",          codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 17, name: "Wheelchair Area",           codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 18, name: "External - Left Mirror",   codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 19, name: "External - Right Mirror",  codec: h265, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+    - { id: 20, name: "External - Rear Bumper",   codec: h264, fps: 15, bitrate: "1.5M", width: 1280, height: 720 }
+
+# =============================================================================
+# STORAGE — raw block device layout (auto-sized from disk)
+# =============================================================================
+# Layout: [superblock][index][timeline][video][telemetry][audio][syslog]
+# With auto_size: true, all area sizes are computed from disk size,
+# camera bitrates, telemetry rates, and audio bitrate (PCM).
+# Audio area is proportional to video duration (not fixed).
+storage:
+  device: "/dev/telemetry-storage"   # udev symlink — stable across reboots (USB sda↔sdb)
+  auto_size: true                  # auto-detect disk size, compute all areas
+  superblock_sectors: 1024         # ~512 KB (fixed)
+  index_divisor: 35                # index_sectors = video_sectors / this
+  timeline_pct: 1                  # timeline_sectors = total_sectors * pct / 100
+  syslog_mb: 25                    # system log area size in MB (fixed)
+  max_audio_chunk_bytes: 1048576   # 1 MB
+  sync_interval_ms: 1000           # fsync interval
+  index_checkpoint_interval_ms: 10000   # 10 sec (was 120s, reduced for faster index availability)
+
+# =============================================================================
+# AUDIO capture
+# =============================================================================
+audio:
+  device_primary: "plughw:1,0"     # ALSA capture device
+  device_fallback: "hw:1,0"        # fallback if primary fails
+  sample_rate: 48000               # Hz
+  channels: 2                      # stereo
+  monitor_fifo: "/tmp/telemetry_audio_monitor.pcm"
+
+# =============================================================================
+# TELEMETRY sources
+# =============================================================================
+telemetry:
+  gps_rate_hz: 10                    # GPS update rate (UBX-NAV-PVT at 10 Hz)
+  sensors_rate_hz: 10                # IMU/sensors update rate
+  can_rate_hz: 10                    # CAN bus update rate (snapshot storage rate)
+  can_filter_ids:                    # CAN IDs to accept (kernel-level J1939 filter)
+    - 0x18FEF100                     # CCVS: Vehicle Speed (SPN 84)
+    - 0x0CF00400                     # EEC1: Engine RPM (SPN 190)
+    - 0x0CF00300                     # EEC2: Throttle Position (SPN 91)
+    - 0x18F00100                     # EBC1: Brake Pedal Position (SPN 521)
+    - 0x18FEFC00                     # DD: Fuel Level (SPN 96)
+    - 0x18FEEE00                     # ET1: Coolant Temp (SPN 110) + Oil Temp (SPN 175)
+    - 0x18F00900                     # VDC2: Steering Angle (SPN 1807)
+    - 0x18FDCC00                     # Lighting: Turn Signals (SPN 2375/2376)
+    - 0x18FE5800                     # Door: Door Status (SPN 3411)
+  # max_gps/sensors/can_records are auto-calculated from video duration
+
+  # --- Development (emulator) ---
+  gps_device: "/tmp/telemetry_gps.fifo"  # FIFO from emitter_telemetry
+  gps_baudrate: 9600
+  can_interface: "vcan0"                 # virtual CAN bus
+  sensors_source: "json"                 # read from JSON file
+  sensors_json: "/tmp/telemetry_sensors.json"
+  sensors_iio_accel_name: ""
+  sensors_iio_hum_name: ""
+
+  # --- RSSI (cellular signal strength) ---
+  rssi_source: "json"                    # "json" (emulator) or "serial" (AT+CSQ modem)
+  rssi_json: "/tmp/telemetry_rssi.json"  # emulator JSON file path
+  rssi_modem_device: ""                  # empty = disabled
+
+  # --- Production (Jetson + real hardware) ---
+  # Uncomment below and comment out the development section above:
+  # gps_device: "/dev/ttyTHS1"           # Jetson UART -> u-blox GNSS receiver
+  # gps_baudrate: 115200                 # u-blox default UBX baudrate
+  # can_interface: "can0"                # physical CAN bus (500 kbit/s)
+  # sensors_source: "iio"               # Linux IIO sysfs backend
+  # sensors_iio_accel_name: "icm42688"   # IMU chip name (accel + gyro + temp)
+  # sensors_iio_hum_name: "bme280"       # environment sensor (temp + humidity + pressure)
+  # rssi_source: "serial"               # AT+CSQ via LTE modem serial port
+  # rssi_json: ""
+  # rssi_modem_device: "/dev/ttyUSB2"   # LTE modem AT command port
+
+# =============================================================================
+# EVENT RECORDER — high-frequency ring buffer for incident capture
+# =============================================================================
+event_recorder:
+  enabled: 1                       # 0=disabled, 1=enabled
+  brake_g: 0.6                     # hard braking threshold (g)
+  collision_g: 1.0                 # collision threshold (g)
+  accel_g: 0.6                     # hard acceleration threshold (g)
+  rollover_deg: 30.0               # roll angle threshold (degrees)
+  debounce_ms: 30000               # min time between triggers (ms)
+  # Storage: 20 event blocks × ~156 KB = ~3 MB (dedicated area)
+  # Ring buffer: 100 Hz × 32 bytes × 30s = ~94 KB RAM
+  # Triggers: IMU accel/gyro (primary), CAN speed (secondary)
+
+# =============================================================================
+# NETWORK
+# =============================================================================
+network:
+  rtp_listen_addr: "0.0.0.0"      # RTP listen address
+  rtp_client_addr: "127.0.0.1"    # RTP client/sender address
+  rtp_base_port: 10000             # base port for camera RTP streams
+  command_socket: "/tmp/telemetry_daemon.sock"
+
+# =============================================================================
+# PATHS
+# =============================================================================
+paths:
+  recovery_file: "/var/run/telemetry_recovery.state"
+  checkpoint_file: "/var/run/telemetry_checkpoint.state"
+  recovery_marker: "/var/run/telemetry_recovery.marker"
+  vaapi_device: "/dev/dri/renderD128"
+
+# =============================================================================
+# LOGGING
+# =============================================================================
+logging:
+  level: "INFO"                    # DEBUG, INFO, WARN, ERROR (DEBUG writes very large logs)
+  file: "./logs/system.log"
+  max_size_mb: 100
+  backup_count: 5
+
+# =============================================================================
+# MONITORING thresholds
+# =============================================================================
+monitoring:
+  low_storage_mb: 1024             # 1 GB
+  critical_temperature: 85         # Celsius
+  high_cpu_pct: 90
+  high_memory_pct: 85
+
+# =============================================================================
+# EXPORT defaults (tl-mjpeg fast path)
+# =============================================================================
+export:
+  default_fps: 15
+  default_chunk_ms: 5000
+  preroll_ms: 2000
+  timeline_slot_ms: 10
+  heartbeat_gap_ms: 1000
+
+# =============================================================================
+# TIMING intervals
+# =============================================================================
+timing:
+  main_loop_sleep_us: 20000        # 20 ms (for audio 25 Hz capture)
+  heartbeat_check_ms: 100
+  default_timeout_ms: 5000
+  write_timeout_ms: 5000
+
+# =============================================================================
+# SECURITY
+# =============================================================================
+# The password for formatting storage from the dashboard is not stored here:
+# set FORMAT_PASSWORD in the dashboard server's environment (empty = disabled).

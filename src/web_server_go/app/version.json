@@ -1,0 +1,14 @@
+{
+  "version": "2.6.9",
+  "build": 269,
+  "min_build": 1,
+  "release_notes": "Build 189",
+  "android": {
+    "url": "app/telemetry.apk",
+    "size_mb": 28.0
+  },
+  "ios": {
+    "url": "itms-services://?action=download-manifest&url=__BASE_URL__/app/manifest.plist",
+    "size_mb": 28.0
+  }
+}

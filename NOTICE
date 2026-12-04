@@ -1,0 +1,10 @@
+VSTS: on-board telemetry and video platform for city buses
+Copyright 2026 Oleg Kukharenko
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes third-party software:
+  - cJSON (vendor/cJSON), Copyright (c) 2009-2017 Dave Gamble and cJSON
+    contributors, MIT License (vendor/cJSON/LICENSE).
+  - Browser libraries in src/web_server_go/static/vendor/, each under its own
+    license; see THIRD_PARTY_NOTICES.md.

@@ -1,0 +1,77 @@
+# Build output
+/build/
+/build-*/
+*.o
+*.so
+*.a
+*.out
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Generated camera clips and other media (see scripts/make_demo_media.sh)
+/src/media/
+*.mp4
+*.mkv
+*.avi
+*.ts
+*.h264
+*.h265
+*.hevc
+*.wav
+*.pcm
+
+# Storage images and dumps
+*.img
+*.bin
+*.dat
+
+# Demo runtime data
+/demo-data/
+
+# Exports and incident reports
+**/exports/
+*.metrics.json
+event_*.xlsx
+event_*.csv
+
+# Logs
+/logs/
+*.log
+
+# Local configuration and secrets (examples are tracked as *.example)
+config/network.env
+*.local.*
+.env
+.env.*
+!*.example
+
+# Android / iOS signing
+*.jks
+*.keystore
+key.properties
+*.p12
+*.mobileprovision
+
+# IDE and system
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+*.tmp
+*.temp
+
+# Go binary built in the source tree
+/src/web_server_go/telemetry_web_server
+
+# Mobile app distribution (built artifacts)
+/src/web_server_go/app/*.apk
+/src/web_server_go/app/*.ipa
+
+# Test artifacts
+/src/output/

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; font-src 'self'">
+    <title>DRM Monitor</title>
+    <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
+    <link href="static/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="static/css/dashboard.css?v=48" rel="stylesheet">
+    <style>
+    .btn-info-glow{width:32px;min-width:32px;height:32px;flex-shrink:0;font-style:italic;font-family:Georgia,serif;font-size:18px;line-height:32px;border:2px solid #00D5FF;color:#00D5FF;transition:background .15s,color .15s,box-shadow .15s}
+    .btn-info-glow:hover{background:#00D5FF;color:#0D0D1A;box-shadow:0 0 10px rgba(0,213,255,.6)}
+    </style>
+</head>
+<body class="drm-body">
+    <!-- Navbar — compact -->
+    <nav class="navbar navbar-dark bg-dark px-3 py-1" style="flex-wrap:wrap;gap:4px 0">
+        <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width:0">
+            <a href="./" class="btn btn-outline-light btn-sm py-0">&larr; Dashboard</a>
+            <span class="navbar-brand mb-0 h6" style="white-space:nowrap">DRM Monitor</span>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <button class="btn btn-sm rounded-circle p-0 btn-info-glow" onclick="showInfoModal()" title="System Info">i</button>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-3 w-100" style="padding-left:0">
+            <small class="text-light">Operator: <b>Example Transit</b></small>
+            <small class="text-light">Bus ID: <b id="device-id">DEMO-001</b></small>
+            <small class="text-light">Msgs: <b id="msg-counter">0</b></small>
+            <span id="mqtt-status" class="badge bg-danger" style="font-size:.7rem">Disconnected</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-2 pt-2 drm-main">
+
+        <!-- ═══ Row 1: Context + Scenarios (compact header) ═══ -->
+        <div class="row g-2 mb-2">
+
+            <!-- Bus Context — compact indicators -->
+            <div class="col-lg-3">
+                <div class="card drm-card">
+                    <div class="card-body py-2 px-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="drm-label">Doors</span>
+                            <span id="ctx-doors" class="badge bg-secondary">--</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="drm-label">Motion</span>
+                            <span id="ctx-motion" class="fw-bold">--</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="drm-label">Speed</span>
+                            <span id="ctx-speed" class="fw-bold" style="font-variant-numeric:tabular-nums;display:inline-block;min-width:9ch;text-align:right">0.0 km/h</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="drm-label">Incident</span>
+                            <span id="ctx-incident" class="badge bg-secondary">--</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="drm-label">Accel</span>
+                            <span id="ctx-accel" class="fw-bold" style="font-variant-numeric:tabular-nums;display:inline-block;min-width:9ch;text-align:right">--</span>
+                        </div>
+                        <hr class="my-1">
+                        <div id="ctx-passengers" class="mb-1" style="font-family:monospace;font-variant-numeric:tabular-nums;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">ERR&nbsp;-- IN&nbsp;-- OUT&nbsp;-- Salon&nbsp;-- Accur&nbsp;--%</div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="drm-label">Uptime</span>
+                            <b id="ctx-uptime" style="font-variant-numeric:tabular-nums">--:--:--</b>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="drm-label">Event Switches</span>
+                            <b id="ctx-prio-changes">--</b>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="drm-label">Incidents</span>
+                            <b id="ctx-inc-count">--</b>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scenarios — compact controls -->
+            <div class="col-lg-9">
+                <div class="card drm-card">
+                    <div class="card-body py-2 px-3">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <button class="btn btn-outline-primary btn-sm scenario-btn" onclick="startScenario(1)" data-id="1">
+                                <b>City Route</b> <small class="d-none d-xl-inline text-muted">stops, doors</small>
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm scenario-btn" onclick="startScenario(2)" data-id="2">
+                                <b>Incident</b> <small class="d-none d-xl-inline text-muted">sev 2-4</small>
+                            </button>
+                            <button class="btn btn-outline-warning btn-sm scenario-btn" onclick="startScenario(3)" data-id="3">
+                                <b>Rush Hour</b> <small class="d-none d-xl-inline text-muted">freq stops</small>
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm scenario-btn" onclick="startScenario(4)" data-id="4">
+                                <b>Road Accident</b> <small class="d-none d-xl-inline text-muted">collision 6g</small>
+                            </button>
+                            <button class="btn btn-secondary btn-sm" onclick="stopScenario()" id="btn-stop-scenario" disabled>
+                                Stop
+                            </button>
+                            <span class="vr mx-1"></span>
+                            <span id="scenario-status" class="fw-bold" style="font-size:.85rem">No scenario</span>
+                        </div>
+                        <div class="progress mt-2" style="height: 4px;">
+                            <div id="scenario-progress" class="progress-bar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ Row 2: CPU bar — full width ═══ -->
+        <div class="row g-2 mb-2">
+            <div class="col-12">
+                <div class="card drm-card">
+                    <div class="card-header bg-dark text-white py-1 px-3 d-flex align-items-center justify-content-between">
+                        <span style="font-size:.85rem">CPU</span>
+                        <span id="cpu-total" class="text-nowrap" style="font-size:.75rem">--</span>
+                    </div>
+                    <div id="cpu-bar" class="cpu-stacked-bar" style="height:28px;border-radius:0"></div>
+                    <div id="cpu-legend" class="d-flex flex-wrap gap-2 px-3 py-1" style="min-height:22px"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ Row 3: Process table + Event Log ═══ -->
+        <div class="row g-2 drm-main-row">
+
+            <!-- Process table -->
+            <div class="col-lg-7 d-flex flex-column">
+                <div class="card drm-card flex-grow-1 d-flex flex-column">
+                    <div class="card-header bg-dark text-white py-1 px-3" style="font-size:.85rem">Processes</div>
+                    <div class="flex-grow-1" style="overflow-y:auto;overflow-x:auto">
+                        <table class="table table-sm table-hover mb-0 drm-proc-table" style="table-layout:fixed;width:960px">
+                            <colgroup>
+                                <col style="width:26px">
+                                <col style="width:80px">
+                                <col style="width:60px">
+                                <col style="width:84px">
+                                <col style="width:140px">
+                                <col style="width:120px">
+                                <col style="width:120px">
+                                <col style="width:140px">
+                                <col style="width:190px">
+                            </colgroup>
+                            <thead class="sticky-top bg-white">
+                                <tr>
+                                    <th></th>
+                                    <th>Name</th>
+                                    <th class="text-end">PID</th>
+                                    <th>Status</th>
+                                    <th class="text-end">CPU</th>
+                                    <th class="text-end">GPU</th>
+                                    <th class="text-end">I/O</th>
+                                    <th class="text-end">RAM</th>
+                                    <th>Task</th>
+                                </tr>
+                            </thead>
+                            <tbody id="proc-table-body">
+                                <tr><td colspan="9" class="text-center text-muted py-4">Waiting for data...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Event Log -->
+            <div class="col-lg-5 d-flex flex-column">
+                <div class="card drm-card flex-grow-1 d-flex flex-column">
+                    <div class="card-header bg-dark text-white py-1 px-3" style="font-size:.85rem">Event Log</div>
+                    <div id="drm-log" class="drm-log-container flex-grow-1">
+                        <div class="text-center text-muted p-3">Waiting for events...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="static/vendor/bootstrap.bundle.min.js"></script>
+    <script src="static/vendor/mqtt.min.js"></script>
+    <script src="static/js/drm.js?v=80"></script>
+    <script>
+        window.onerror = function(msg, url, line) {
+            console.error("JS Error:", msg, "line", line);
+        };
+    </script>
+
+    <!-- Info Modal -->
+    <div class="modal fade" id="infoModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content bg-dark text-light">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title">VSTS — Video Surveillance and Telemetry System</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" style="font-size:.9rem;line-height:1.6">
+                    <p><b>VSTS (Video Surveillance and Telemetry System)</b> is a real-time telemetry and video surveillance platform designed for public transit buses. It collects GPS, IMU, passenger counting, camera feeds, and system health data from onboard hardware and streams it to this dashboard via MQTT.</p>
+
+                    <h6 class="text-info mt-3">DRM &mdash; Dynamic Resource Manager</h6>
+                    <p>DRM is a dynamic resource manager that distributes system resources between onboard processes based on their priority according to system event triggers: vehicle stop/movement, door open/close, incident detection, driver panic button, etc. The maximum system load is maintained at <b>7.5 out of 8 CPU cores</b>, leaving headroom for the OS and critical services.</p>
+                    <p>DRM manages two types of processes:</p>
+                    <ul>
+                        <li><b>Real processes</b> &mdash; actual running services (Video Surveillance Daemon, video/telemetry/depth emitters, passenger counter, MQTT export). Their CPU and memory usage is measured directly from the OS.</li>
+                        <li><b>Virtual processes</b> &mdash; placeholders for external or planned services that are not managed by DRM directly. Resources are allocated to virtual processes according to their <b>estimated consumption</b>, ensuring accurate budget accounting even when the process runs outside DRM supervision.</li>
+                    </ul>
+                    <p>This page shows all processes (real and virtual) with CPU/memory usage, uptime, and restart counts. Data resets automatically when processes stop (10-second stale timeout).</p>
+
+                    <h6 class="text-info mt-3">DRM Scenarios</h6>
+                    <p>Scenario buttons simulate real-world events to test resource reallocation:</p>
+                    <ul>
+                        <li><b>City Route</b> &mdash; regular 10-stop route with door openings, passenger boarding, and travel intervals.</li>
+                        <li><b>Incident</b> &mdash; emergency event (severity 2&ndash;4) that triggers camera priority boost, recording escalation, and telemetry rate increase.</li>
+                        <li><b>Rush Hour</b> &mdash; frequent stops with high passenger load, stressing the counting pipeline and video streams.</li>
+                        <li><b>Road Accident</b> &mdash; collision at ~5:00 triggers the 6g event recorder (black box). The GPS marker blinks red until the scenario ends. Click <b>Report</b> to view acceleration/gyro/speed charts and export an XLSX report. Use <b>Save Video Report</b> to export incident camera clips.</li>
+                    </ul>
+                    <p>The Depth Emitter generates a unique centroid trajectory pattern for each scenario, varying the number and speed of virtual passengers to match the expected conditions.</p>
+
+                    <h6 class="text-info mt-3">Incident Workflow</h6>
+                    <p>When a collision or panic-button event occurs, the system follows a multi-stage incident pipeline:</p>
+                    <ol>
+                        <li><b>Collision detection</b> &mdash; the onboard <b>Event Recorder</b> (black box) continuously monitors 3-axis IMU data at 10&nbsp;Hz. When acceleration exceeds the configured threshold (default 4g), the recorder switches from ring-buffer mode to post-capture, saving 2&nbsp;s of pre-trigger and 8&nbsp;s of post-trigger data (IMU, gyroscope, speed, GPS).</li>
+                        <li><b>Incident report generation</b> &mdash; after post-capture completes, the daemon signals the DRM scenario engine, which spawns <b>incident_report</b> to generate a timestamped CSV report. The Go web server converts this to XLSX with formatted charts.</li>
+                        <li><b>Dashboard notification</b> &mdash; the GPS marker blinks red. The Alarm indicator activates in the mobile app header.</li>
+                        <li><b>Interactive report</b> &mdash; click <b>Report</b> to view acceleration (g), angular velocity (&deg;/s), and speed (km/h) charts. A red trigger line marks the collision moment.</li>
+                        <li><b>Incident video export</b> &mdash; select cameras (1&ndash;20) and export MKV clips covering the collision window.</li>
+                        <li><b>Save &amp; share</b> &mdash; reports and videos can be downloaded, deleted, or shared.</li>
+                    </ol>
+
+                    <h6 class="text-info mt-3">Data Emitters</h6>
+                    <p>Emitters are onboard services that generate and publish real-time data streams via the daemon:</p>
+                    <ul>
+                        <li><b>Video Emitter</b> &mdash; emulates up to 30 IP cameras, streaming H.264/H.265 video via RTP to the daemon&rsquo;s TCP ports (8554&ndash;8583). The daemon receives and records the data.</li>
+                        <li><b>Telemetry Emitter</b> &mdash; generates synchronized telemetry: GPS (UBX-NAV-PVT to FIFO, 10&nbsp;Hz) is the master &mdash; CAN signals (speed, RPM, steering, doors, turn signals) and sensors (IMU, temperature, humidity, CO2) derive from GPS speed and heading. Turn signals auto-activate at &plusmn;10&deg; steering; hazard only during incidents.</li>
+                        <li><b>Depth Emitter</b> &mdash; simulates an Intel D457 depth camera at 640&times;480 @ 15&nbsp;fps for the passenger counter.</li>
+                        <li><b>System Monitor</b> &mdash; reports CPU, RAM, disk, temperature, and network metrics.</li>
+                    </ul>
+
+                    <h6 class="text-info mt-3">Passenger Counter</h6>
+                    <p>Uses a depth camera (D457) mounted above the door. The pipeline: depth frames &rarr; foreground segmentation &rarr; blob detection &rarr; centroid tracking &rarr; line-crossing detection. IN/OUT counts are displayed on the main dashboard.</p>
+                    <p>In demo mode the counter reads a synthesized depth stream from the <b>Depth Emitter</b>, which generates centroid trajectories on a virtual Intel D435 camera. The stream uses the native <b>Z16</b> pixel format (16-bit depth per pixel), fully matching the real sensor data format.</p>
+
+                    <h6 class="text-info mt-3">Camera Surveillance</h6>
+                    <p>Up to 30 IP cameras stream H.264/H.265 video. The Video Emitter sends <b>RTP packets</b> to the Video Surveillance Daemon&rsquo;s TCP ports (8554&ndash;8583). The daemon writes to <b>RAW storage on an unformatted block device</b> &mdash; all data areas (video, audio, telemetry) operate as ring buffers that automatically overwrite the oldest data when full. Each packet is indexed with <b>triple-redundant index tables</b> (A/B/C checkpoint). The <b>Timeline (TL)</b> maintains a bitwise data-presence map at 10&nbsp;ms granularity for fast random-access retrieval.</p>
+
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        function showInfoModal() {
+            new bootstrap.Modal(document.getElementById('infoModal')).show();
+        }
+    </script>
+</body>
+</html>

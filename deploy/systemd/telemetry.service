@@ -1,0 +1,26 @@
+# Recorder: starts emulators, daemon, resource manager and MQTT bridge.
+# Install as /etc/systemd/system/telemetry.service; replace the user and paths.
+#
+# Delegate= hands the cgroup subtree of this service to the user, so
+# drm_manager can create and control telemetry.slice without root.
+
+[Unit]
+Description=VSTS recorder (all processes)
+After=network-online.target telemetry-loop-storage.service ssh-tunnel.service
+Wants=network-online.target
+
+[Service]
+Type=forking
+User=vsts
+Group=vsts
+Delegate=cpu memory pids
+WorkingDirectory=/home/vsts/vsts
+ExecStart=/home/vsts/vsts/scripts/telemetry-autostart.sh
+ExecStop=/home/vsts/vsts/scripts/stop_system.sh
+RemainAfterExit=yes
+Restart=no
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

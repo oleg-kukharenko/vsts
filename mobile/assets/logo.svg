@@ -1,0 +1,70 @@
+<svg viewBox="50 0 300 300" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="200" cy="140" rx="160" ry="160" fill="url(#outerGlow)" opacity="0.2"/>
+  <ellipse cx="205" cy="140" rx="100" ry="95" stroke="url(#outerCircleGradient)" stroke-width="5" fill="none" opacity="0.7" transform="rotate(15 205 140)"/>
+  <ellipse cx="195" cy="140" rx="80" ry="75" stroke="url(#innerCircleGradient)" stroke-width="4" fill="none" opacity="0.8" transform="rotate(-10 195 140)"/>
+  <g transform="rotate(20 200 140)">
+    <circle cx="200" cy="45" r="8" fill="url(#nodeGradient)"/>
+    <circle cx="190" cy="235" r="8" fill="url(#nodeGradient)"/>
+    <circle cx="105" cy="145" r="8" fill="url(#nodeGradient)"/>
+    <circle cx="295" cy="135" r="8" fill="url(#nodeGradient)"/>
+    <circle cx="145" cy="95" r="7" fill="url(#nodeGradient)"/>
+    <circle cx="255" cy="85" r="7" fill="url(#nodeGradient)"/>
+    <circle cx="155" cy="185" r="7" fill="url(#nodeGradient)"/>
+    <circle cx="245" cy="195" r="7" fill="url(#nodeGradient)"/>
+  </g>
+  <g transform="rotate(20 200 140)">
+    <path d="M145 95 C170 118, 175 120, 200 140" stroke="url(#connectGradient)" stroke-width="4" fill="none" opacity="0.8" stroke-linecap="round"/>
+    <path d="M255 85 C228 112, 225 115, 200 140" stroke="url(#connectGradient)" stroke-width="4" fill="none" opacity="0.8" stroke-linecap="round"/>
+    <path d="M155 185 C178 162, 180 160, 200 140" stroke="url(#connectGradient)" stroke-width="4" fill="none" opacity="0.8" stroke-linecap="round"/>
+    <path d="M245 195 C222 168, 220 165, 200 140" stroke="url(#connectGradient)" stroke-width="4" fill="none" opacity="0.8" stroke-linecap="round"/>
+    <path d="M200 45 C200 90, 200 100, 200 140" stroke="url(#connectGradient)" stroke-width="4" fill="none" opacity="0.7" stroke-linecap="round"/>
+    <path d="M190 235 C195 190, 195 170, 200 140" stroke="url(#connectGradient)" stroke-width="4" fill="none" opacity="0.7" stroke-linecap="round"/>
+    <path d="M105 145 C150 142, 170 140, 200 140" stroke="url(#connectGradient)" stroke-width="4" fill="none" opacity="0.7" stroke-linecap="round"/>
+    <path d="M295 135 C250 138, 230 140, 200 140" stroke="url(#connectGradient)" stroke-width="4" fill="none" opacity="0.7" stroke-linecap="round"/>
+  </g>
+  <circle cx="200" cy="140" r="35" fill="url(#centerBackglow)" opacity="0.3"/>
+  <g transform="rotate(42 200 140)">
+    <circle cx="200" cy="140" r="15" fill="url(#blueGlowGradient)"/>
+    <path d="M190 125 L210 125 L200 85 Z" fill="url(#blueTriangleGradient)"/>
+    <path d="M215 130 L215 150 L255 140 Z" fill="url(#blueTriangleGradient)"/>
+    <path d="M190 155 L210 155 L200 195 Z" fill="url(#blueTriangleGradient)"/>
+    <path d="M185 130 L185 150 L145 140 Z" fill="url(#blueTriangleGradient)"/>
+  </g>
+  <defs>
+    <radialGradient id="outerGlow" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+      <stop offset="0%" stop-color="#00BFFF" stop-opacity="0.4"/>
+      <stop offset="70%" stop-color="#0080FF" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="outerCircleGradient" x1="30%" y1="20%" x2="70%" y2="80%">
+      <stop offset="0%" stop-color="#B532FF" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#00CFFF" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="innerCircleGradient" x1="40%" y1="30%" x2="60%" y2="70%">
+      <stop offset="0%" stop-color="#FF00FF" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#00FFFF" stop-opacity="0.8"/>
+    </linearGradient>
+    <radialGradient id="nodeGradient" cx="50%" cy="50%" r="50%" fx="40%" fy="40%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="90%" stop-color="#00FFFF"/>
+    </radialGradient>
+    <linearGradient id="connectGradient" x1="30%" y1="30%" x2="70%" y2="70%">
+      <stop offset="0%" stop-color="#A37FFF"/>
+      <stop offset="100%" stop-color="#00D5FF"/>
+    </linearGradient>
+    <radialGradient id="centerBackglow" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+      <stop offset="0%" stop-color="#00BFFF" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#0000FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blueGlowGradient" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#00D5FF"/>
+      <stop offset="100%" stop-color="#007BFF"/>
+    </radialGradient>
+    <linearGradient id="blueTriangleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00D5FF"/>
+      <stop offset="50%" stop-color="#1E90FF"/>
+      <stop offset="100%" stop-color="#0066FF"/>
+    </linearGradient>
+  </defs>
+</svg>

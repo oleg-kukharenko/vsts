@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /api/
+Disallow: /auth/
+Disallow: /telemetry/
+Disallow: /exports/
+Disallow: /app/
+Allow: /
+
+# noindex anyway — internal demo

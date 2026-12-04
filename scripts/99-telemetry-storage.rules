@@ -1,0 +1,17 @@
+# Persistent symlinks for VSTS telemetry RAW storage devices.
+#
+# Install: sudo cp scripts/99-telemetry-storage.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+#
+# Each rule matches ONE physical device and points /dev/telemetry-storage at it.
+# The daemon writes raw from sector 0, so a rule that is too broad means the
+# next flash drive someone plugs in gets overwritten. Match devices as
+# narrowly as the device allows — by serial where there is one.
+#
+# To add a device, find its identifiers with:
+#   udevadm info -q property -n /dev/sdX | grep -E '^ID_(VENDOR|MODEL|SERIAL_SHORT)='
+# and add a line below. Prefer ID_SERIAL_SHORT: it is unique per device, while
+# ID_MODEL on a card reader describes the READER, so such a rule would claim
+# whatever card is inserted next.
+
+# Example (replace the serial with your drive's ID_SERIAL_SHORT):
+# SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_SERIAL_SHORT}=="0123456789ABCDEF", SYMLINK+="telemetry-storage"

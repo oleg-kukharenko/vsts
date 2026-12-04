@@ -1,0 +1,53 @@
+name: telemetry_mobile
+description: "VSTS mobile — a companion app for the Vehicle Smart Telemetry System. Displays real-time GPS tracking, passenger counting, DRM process monitoring, video surveillance from onboard cameras, and system health metrics for public transit vehicles. Connects to the VSTS backend via MQTT for live data streaming and provides instant access to timelapse video exports."
+publish_to: 'none'
+version: 2.6.9+269
+environment:
+  sdk: ^3.6.2
+
+dependencies:
+  chewie: ^1.8.5
+  connectivity_plus: ^6.1.1
+  cupertino_icons: ^1.0.8
+  dio: ^5.7.0
+  drift: ^2.22.1
+  fl_chart: ^0.69.2
+  flutter:
+    sdk: flutter
+  flutter_map: ^7.0.2
+  flutter_riverpod: ^2.6.1
+  flutter_secure_storage: ^9.2.4
+  freezed_annotation: ^2.4.4
+  go_router: ^14.8.1
+  intl: ^0.19.0
+  json_annotation: ^4.9.0
+  latlong2: ^0.9.1
+  mqtt_client: ^10.5.1
+  open_filex: ^4.5.0
+  package_info_plus: ^8.1.3
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  permission_handler: ^11.3.1
+  riverpod_annotation: ^2.6.1
+  flutter_svg: ^2.0.10
+  share_plus: ^7.2.2
+  shared_preferences: ^2.3.4
+  sqlite3_flutter_libs: ^0.5.28
+  url_launcher: ^6.3.1
+  video_player: ^2.9.2
+
+dev_dependencies:
+  build_runner: ^2.4.14
+  drift_dev: ^2.22.1
+  flutter_test:
+    sdk: flutter
+  freezed: ^2.5.8
+  json_serializable: ^6.9.2
+  mocktail: ^1.0.4
+  riverpod_generator: ^2.6.3
+  very_good_analysis: ^7.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.svg

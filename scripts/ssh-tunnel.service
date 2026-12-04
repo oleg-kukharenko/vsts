@@ -1,0 +1,36 @@
+[Unit]
+Description=SSH tunnels to VPS (control -R STAND_TUNNEL_PORT, MQTT -L STAND_MQTT_PORT)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# The recorder user; also adjust the key path below.
+User=vsts
+# VPS_HOST, STAND_TUNNEL_PORT and STAND_MQTT_PORT all come from
+# /etc/telemetry/network.env (deployed by scripts/deploy.sh from
+# config/network.env in the repo). Nothing network-related is hardcoded below
+# — a stale hostname here once cost ~1400 autossh restarts. When that file
+# changes, run: sudo systemctl daemon-reload && sudo systemctl restart ssh-tunnel
+EnvironmentFile=/etc/telemetry/network.env
+# Two forwards over ONE ssh connection:
+#   -R  control plane: VPS localhost:$STAND_TUNNEL_PORT -> stand sshd. The Go
+#       server dials it for events, disk status, camera and system control.
+#   -L  data plane: stand localhost:$STAND_MQTT_PORT -> VPS broker's localhost
+#       MQTT listener, so mqtt_export_service (no TLS, no auth) publishes
+#       telemetry without anything crossing the internet in clear.
+# ExitOnForwardFailure makes a taken port kill the connection instead of
+# leaving a half-working tunnel; autossh then retries per RestartSec.
+ExecStart=/usr/bin/autossh -M 0 -N \
+    -o "ServerAliveInterval 30" \
+    -o "ServerAliveCountMax 3" \
+    -o "ExitOnForwardFailure yes" \
+    -o "StrictHostKeyChecking no" \
+    -i /home/vsts/.ssh/vps_tunnel \
+    -R ${STAND_TUNNEL_PORT}:localhost:22 \
+    -L ${STAND_MQTT_PORT}:localhost:${STAND_MQTT_PORT} \
+    root@${VPS_HOST}
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

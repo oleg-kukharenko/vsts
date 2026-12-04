@@ -1,0 +1,8 @@
+# Passwordless sudo for telemetry process management (used by Go web server via SSH).
+# Replace "vsts" with the recorder user.
+# Install: sudo cp scripts/telemetry-sudoers /etc/sudoers.d/telemetry && sudo chmod 440 /etc/sudoers.d/telemetry
+# Validate: sudo visudo -cf /etc/sudoers.d/telemetry
+
+vsts ALL=(ALL) NOPASSWD: /usr/bin/pkill
+vsts ALL=(ALL) NOPASSWD: /usr/bin/killall
+vsts ALL=(ALL) NOPASSWD: /bin/rm -f /tmp/drm.sock /tmp/telemetry_daemon.sock /tmp/telemetry_poc.lock
