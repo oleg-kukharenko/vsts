@@ -1,5 +1,5 @@
 # Thin wrapper around CMake/Ninja, Go and the demo scripts.
-.PHONY: build test demo demo-export demo-stop clean
+.PHONY: build test test-integration demo demo-export demo-stop clean
 
 build:
 	cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -7,8 +7,11 @@ build:
 	cd src/web_server_go && CGO_ENABLED=0 go build -o ../../build/telemetry_web_server .
 
 test: build
-	./build/tl_selftest
+	ctest --test-dir build --output-on-failure
 	cd src/web_server_go && go vet ./... && go test ./...
+
+test-integration: build
+	./scripts/test_integration.sh
 
 demo:
 	./scripts/demo.sh

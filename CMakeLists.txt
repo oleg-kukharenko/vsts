@@ -20,7 +20,7 @@ option(MQTT_ONLY "Build only mqtt_export_service (minimal deps)" OFF)
 # Find required libraries
 find_package(PkgConfig REQUIRED)
 if(NOT MQTT_ONLY)
-pkg_check_modules(LIBAV REQUIRED libavformat libavcodec libavutil)
+# libav* is used by the C++ export tools only (src/cpp/CMakeLists.txt).
 pkg_check_modules(ALSA REQUIRED alsa)
 pkg_check_modules(SDL2 REQUIRED sdl2)
 pkg_check_modules(SDL2TTF REQUIRED SDL2_ttf)
@@ -39,7 +39,6 @@ endif()
 # Include directories
 include_directories(
     ${CMAKE_SOURCE_DIR}/src/c/include
-    ${LIBAV_INCLUDE_DIRS}
     ${ALSA_INCLUDE_DIRS}
 )
 
@@ -104,7 +103,6 @@ include_directories(${LIBYAML_INCLUDE_DIRS})
 # Main executable
 add_executable(telemetry_poc ${SOURCES_MAIN})
 target_link_libraries(telemetry_poc
-    ${LIBAV_LIBRARIES}
     ${ALSA_LIBRARIES}
     ${LIBYAML_A}
     pthread
@@ -129,7 +127,6 @@ target_include_directories(test_telemetry_daemon_client PRIVATE
 )
 
 target_link_libraries(test_telemetry_daemon_client
-    ${LIBAV_LIBRARIES}
     ${ALSA_LIBRARIES}
     ${LIBYAML_A}
     pthread
@@ -165,8 +162,15 @@ endif()
 
 
 
-# Register test with CTest
-add_test(NAME test_telemetry_daemon_client COMMAND test_telemetry_daemon_client)
+# CTest: offline timeline write/read check on a small file (no hardware).
+# test_telemetry_daemon_client is an interactive SDL status monitor for a
+# running daemon, not an automated test.
+enable_testing()
+add_test(NAME tl_selftest_offline
+         COMMAND tl_selftest offline --file ${CMAKE_BINARY_DIR}/tl_selftest.bin
+                 --region-bytes 1048576 --slot-ms 10 --streams 24 --cameras 20
+                 --base-ms 0 --t0-ms 0 --t1-ms 5000 --stream-id 0
+                 --gap-every-ms 1000 --gap-ms 200)
 
 # MQTT export service (separate binary, needs libmosquitto-dev)
 add_subdirectory(src/c/mqtt_export)

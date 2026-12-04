@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  APT_PACKAGES: >-
+    build-essential cmake ninja-build pkg-config
+    libavformat-dev libavcodec-dev libavutil-dev libswscale-dev
+    libturbojpeg0-dev libasound2-dev libsdl2-dev libsdl2-ttf-dev zlib1g-dev libyaml-dev
+    libmosquitto-dev qt6-base-dev
+    libgstreamer1.0-dev libgstrtspserver-1.0-dev libgstreamer-plugins-base1.0-dev
+    gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
+    ffmpeg can-utils mosquitto mosquitto-clients iproute2 kmod libcap2-bin procps psmisc bc
+
+jobs:
+  build:
+    name: Build and unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $APT_PACKAGES
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/web_server_go/go.mod
+          cache-dependency-path: src/web_server_go/go.sum
+      - name: Build C/C++ (-Wall -Wextra, warnings are reported, not fatal)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_C_FLAGS="-Wall -Wextra" -DCMAKE_CXX_FLAGS="-Wall -Wextra"
+          ninja -C build 2>&1 | tee build.log
+          echo "warnings: $(grep -c 'warning:' build.log || true)"
+      - name: Unit tests (timeline self-test)
+        run: ctest --test-dir build --output-on-failure
+      - name: Go vet, test, build
+        working-directory: src/web_server_go
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+          go test ./...
+          CGO_ENABLED=0 go build -o ../../build/telemetry_web_server .
+
+  integration:
+    name: Integration (demo with 2 cameras)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $APT_PACKAGES
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/web_server_go/go.mod
+          cache-dependency-path: src/web_server_go/go.sum
+      - name: vcan module
+        id: vcan
+        run: |
+          if sudo modprobe vcan 2>/dev/null || \
+             (sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe vcan); then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::vcan kernel module not available on this runner; integration test skipped"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Demo and checks
+        if: steps.vcan.outputs.available == 'true'
+        run: ./scripts/test_integration.sh
+      - name: Logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-logs
+          path: |
+            demo-data-test/*.log
+            logs/
+          retention-days: 7
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            | tar -xz gitleaks
+          ./gitleaks git --redact --no-banner .
+
+  flutter:
+    name: Flutter analyze
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Analyze
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
