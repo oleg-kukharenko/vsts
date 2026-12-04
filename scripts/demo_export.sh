@@ -20,6 +20,15 @@ export TL_CONFIG="${TL_CONFIG:-$DEMO_DIR/system.yaml}"
 [ -f "$TL_CONFIG" ] || { echo "no $TL_CONFIG — start the demo first (./scripts/demo.sh)" >&2; exit 1; }
 [ -S /tmp/telemetry_daemon.sock ] || { echo "the daemon is not running — start the demo first" >&2; exit 1; }
 
+# The window must lie inside what has been recorded.
+pid="$(pgrep -xo telemetry_poc || true)"
+up=$(( $(ps -o etimes= -p "$pid" 2>/dev/null || echo 0) ))
+need=$(( 90 + MINUTES * 60 + 5 ))
+if [ "$up" -lt "$need" ]; then
+    echo "the daemon has recorded for ${up}s; wait $(( need - up ))s more for a ${MINUTES}-minute export" >&2
+    exit 1
+fi
+
 end_ms=$(( $(date +%s%3N) - 90000 ))
 start_ms=$(( end_ms - MINUTES * 60000 ))
 out_dir="$DEMO_DIR/exports/video_export"

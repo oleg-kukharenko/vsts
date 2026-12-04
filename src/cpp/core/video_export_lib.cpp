@@ -915,7 +915,7 @@ static void cmd_ts(uint64_t start_ms, uint64_t end_ms, int camera_id, const fs::
             << "-f lavfi -i " << shell_escape("color=c=black:s=1280x720:r=25:d=2") << " "
             << "-vf " << shell_escape(vf) << " "
             << "-fps_mode cfr -r " << std::fixed << std::setprecision(3) << out_fps << " "
-            << "-c:v libx264 -preset veryfast -crf 18 -pix_fmt yuvj420p"
+            << "-c:v libx264 -preset veryfast -crf 18 -pix_fmt yuvj420p "
             << "-an -f mpegts "
             << shell_escape(std::string(drawtest_ts.c_str()));
 

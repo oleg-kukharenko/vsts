@@ -234,8 +234,15 @@ int main(int argc, char *argv[]) {
     phase(4, 5, "Generating CSV report...");
     sleep(1);
 
-    /* Ensure output directory exists */
-    mkdir(output_dir, 0755);
+    /* Ensure output directory exists (with parents) */
+    {
+        char tmp[512];
+        snprintf(tmp, sizeof(tmp), "%s", output_dir);
+        for (char *q = tmp + 1; *q; q++) {
+            if (*q == '/') { *q = '\0'; mkdir(tmp, 0755); *q = '/'; }
+        }
+        mkdir(tmp, 0755);
+    }
 
     /* Generate filename with timestamp */
     time_t now = time(NULL);

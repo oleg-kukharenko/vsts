@@ -359,7 +359,7 @@ int upload_file_scp(const char *local_path,
     argv[argc++] = "-o";
     argv[argc++] = "BatchMode=yes";           /* fail immediately if auth requires password */
     argv[argc++] = "-o";
-    argv[argc++] = "StrictHostKeyChecking=no";
+    argv[argc++] = "StrictHostKeyChecking=accept-new";
     argv[argc++] = "-o";
     argv[argc++] = "ConnectTimeout=30";
     argv[argc++] = local_path;
