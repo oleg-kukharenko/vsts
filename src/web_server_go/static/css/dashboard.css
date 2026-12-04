@@ -357,7 +357,8 @@ body {
 
 .drm-main-row {
     flex: 1;
-    min-height: 0;
+    /* keep the process table visible on short windows; .drm-main scrolls */
+    min-height: 340px;
     display: flex;
     flex-wrap: nowrap;
     gap: 8px;
