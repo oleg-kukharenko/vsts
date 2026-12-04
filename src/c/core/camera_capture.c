@@ -42,11 +42,13 @@ typedef struct camera_capture_context_s {
     int                      detected_codec;  /* -1=unknown, 0=h264, 1=h265 (from RTSP DESCRIBE) */
     int                      rtsp_retry_count;     /* number of failed RTSP client restarts */
     uint64_t                 rtsp_next_retry_ms;   /* earliest time to attempt next restart */
+    uint64_t                 rtsp_started_ms;      /* when the current RTSP client was spawned */
     bool                     rtsp_permanently_failed; /* true after 5 failures — skip until system restart */
 } camera_capture_context_t;
 
-#define CAMERA_RTSP_RETRY_DELAY_MS   120000   /* 2 minutes between retries */
-#define CAMERA_RTSP_MAX_RETRIES      5        /* give up after 5 attempts */
+#define CAMERA_RTSP_RETRY_DELAY_MS   120000   /* longest delay between retries */
+#define CAMERA_RTSP_FIRST_DELAY_MS   2000     /* first retry; doubles up to the longest */
+#define CAMERA_RTSP_STABLE_MS        60000    /* a client that ran this long counts as healthy */
 
 static camera_capture_context_t g_camera_contexts[MAX_CAMERAS];
 static bool g_initialized = false;
@@ -213,6 +215,7 @@ static pid_t start_rtsp_client(camera_capture_context_t *context)
              VIDEO_RTP_CLIENT_ADDR, (unsigned)context->rtp_port, codec_str);
 
     context->rtsp_client_pid = pid;
+    context->rtsp_started_ms = get_current_timestamp_ms();
     return pid;
 }
 
@@ -282,18 +285,25 @@ static void reap_rtsp_client_if_exited(camera_capture_context_t *context)
         log_info("Camera %u: RTSP client pid=%d exited (status=%d)",
                  context->camera_id, (int)pid, status);
         context->rtsp_client_pid = -1;
-        /* Schedule retry with backoff */
-        context->rtsp_retry_count++;
-        if (context->rtsp_retry_count >= CAMERA_RTSP_MAX_RETRIES) {
-            context->rtsp_permanently_failed = true;
-            log_warn("Camera %u: RTSP client failed %d times, giving up until system restart",
-                     (unsigned)context->camera_id + 1, context->rtsp_retry_count);
-        } else {
-            context->rtsp_next_retry_ms = get_current_timestamp_ms() + CAMERA_RTSP_RETRY_DELAY_MS;
-            log_warn("Camera %u: RTSP client failed (attempt %d/%d), next retry in %d sec",
-                     (unsigned)context->camera_id + 1, context->rtsp_retry_count,
-                     CAMERA_RTSP_MAX_RETRIES, CAMERA_RTSP_RETRY_DELAY_MS / 1000);
+        /* Schedule a retry with exponential backoff (2 s, 4 s, ... 120 s).
+         * A client that ran for a while before exiting (a camera rebooted,
+         * a stream ended) starts again from the shortest delay. The camera
+         * is never given up: on a vehicle it may come back at any time. */
+        uint64_t now_ms = get_current_timestamp_ms();
+        if (context->rtsp_started_ms != 0 &&
+            now_ms - context->rtsp_started_ms >= CAMERA_RTSP_STABLE_MS) {
+            context->rtsp_retry_count = 0;
         }
+        context->rtsp_retry_count++;
+        uint64_t delay = CAMERA_RTSP_FIRST_DELAY_MS;
+        for (int i = 1; i < context->rtsp_retry_count && delay < CAMERA_RTSP_RETRY_DELAY_MS; i++)
+            delay *= 2;
+        if (delay > CAMERA_RTSP_RETRY_DELAY_MS)
+            delay = CAMERA_RTSP_RETRY_DELAY_MS;
+        context->rtsp_next_retry_ms = now_ms + delay;
+        log_warn("Camera %u: RTSP client exited (failure %d in a row), next attempt in %llu ms",
+                 (unsigned)context->camera_id + 1, context->rtsp_retry_count,
+                 (unsigned long long)delay);
         return;
     }
     if (r < 0 && errno == ECHILD) {
