@@ -111,9 +111,9 @@ GPU figure for each from a fixed table per priority (for example 220 % CPU
 and 4.5 GB at `CRITICAL`, 1 % and 120 MB at `IDLE`) and caps the total at 7.5
 of 8 cores. The dashboard shows these figures next to the real processes, so
 the effect of a scenario on a full system can be seen; they are budgets, not
-measurements. The model names on the dashboard (ResNet50 for payment,
-YOLOv8-pose for pose, HRNet for incident analysis) are labels; no model is
-loaded.
+measurements. The model names on the dashboard (MobileNetV3-Lite for payment,
+HRNet for incident analysis, as in the specification) are labels; no model
+is loaded.
 
 ## Measured
 

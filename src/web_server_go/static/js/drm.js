@@ -25,9 +25,9 @@ const PROCESS_COLORS = {
 const PROCESS_DESC = {
     daemon:      "Recorder: cameras, GPS, CAN, IMU, audio",
     counting:    "Passenger counting (PoC depth)",
-    payment:     "Fare check, ResNet50 (simulated budget)",
+    payment:     "Fare check, MobileNetV3-Lite (simulated budget)",
     incident:    "Incident analysis, HRNet (simulated budget)",
-    pose:        "Pose monitoring, YOLOv8-pose (simulated budget)",
+    pose:        "Pose monitoring (simulated budget)",
     export:      "Video export (FFmpeg)",
     emitter:     "Telemetry emitter (GPS/CAN/IMU)",
     video_emu:   "Camera emulator (RTSP)",
