@@ -10,7 +10,10 @@
 # Variables:
 #   DEMO_CAMERAS     2..20 cameras (default 4)
 #   DEMO_STORAGE_GB  size of the storage image in GB (default 4)
-#   DEMO_PORT        dashboard port on 127.0.0.1 (default 5001)
+#   DEMO_PORT        dashboard port (default 5001)
+#   DEMO_HOST        dashboard listen address (default 127.0.0.1; the Docker
+#                    image sets 0.0.0.0 and publishes the port on the host's
+#                    loopback only)
 #   DEMO_DIR         runtime data directory (default ./demo-data)
 #   DEMO_SKIP_BUILD  1 = do not rebuild
 #
@@ -30,6 +33,7 @@ cd "$ROOT"
 DEMO_CAMERAS="${DEMO_CAMERAS:-4}"
 DEMO_STORAGE_GB="${DEMO_STORAGE_GB:-4}"
 DEMO_PORT="${DEMO_PORT:-5001}"
+DEMO_HOST="${DEMO_HOST:-127.0.0.1}"
 DEMO_DIR="$(mkdir -p "${DEMO_DIR:-$ROOT/demo-data}" && cd "${DEMO_DIR:-$ROOT/demo-data}" && pwd)"
 CLIP_SECONDS="${DEMO_CLIP_SECONDS:-3600}"
 
@@ -189,11 +193,11 @@ TELEMETRY_POC_HOME="$ROOT" ./scripts/telemetry-autostart.sh >"$DEMO_DIR/autostar
 sed 's/^/    /' "$DEMO_DIR/autostart.log"
 
 # ---------------------------------------------------------------- dashboard
-step "Starting the dashboard on 127.0.0.1:$DEMO_PORT ($(elapsed))"
+step "Starting the dashboard on $DEMO_HOST:$DEMO_PORT ($(elapsed))"
 (
     cd src/web_server_go
     STAND_LOCAL=1 STAND_WORK_DIR="$ROOT" \
-    setsid "$ROOT/build/telemetry_web_server" --host 127.0.0.1 --port "$DEMO_PORT" \
+    setsid "$ROOT/build/telemetry_web_server" --host "$DEMO_HOST" --port "$DEMO_PORT" \
         --exports "$EXPORT_LOCAL_DIR" --mqtt-ws http://127.0.0.1:9001 \
         </dev/null >"$DEMO_DIR/dashboard.log" 2>&1 &
     echo $! >"$DEMO_DIR/dashboard.pid"

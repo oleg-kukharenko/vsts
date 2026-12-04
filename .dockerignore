@@ -1,0 +1,11 @@
+.git
+build
+build-*
+demo-data
+src/media
+src/output
+logs
+mobile/build
+mobile/.dart_tool
+**/exports
+*.img
