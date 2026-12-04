@@ -121,7 +121,7 @@ func main() {
 		}
 		proxy := httputil.NewSingleHostReverseProxy(target)
 		proxy.FlushInterval = -1
-		mux.Handle("/telemetry/ws", proxy)
+		mux.Handle("GET /telemetry/ws", proxy) // WebSocket upgrade is a GET
 		log.Printf("Proxying /telemetry/ws to %s", *mqttWS)
 	}
 
