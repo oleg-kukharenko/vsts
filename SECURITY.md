@@ -2,7 +2,8 @@
 
 ## Reporting a vulnerability
 
-Send a description to info@starflow.team with "VSTS security" in the subject.
+Send a description by email to the address in [SUPPORT.md](SUPPORT.md), with
+"VSTS security" in the subject.
 Include the version or commit, the steps to reproduce and the impact you
 expect. You will get an answer within a week. Please do not publish the
 details before a fix or an agreed date.
