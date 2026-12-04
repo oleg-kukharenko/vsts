@@ -708,6 +708,19 @@ static int index_ckpt_load_best(void)
     }
 
     int rc = SUCCESS;
+    /* A checkpoint older than the last superblock update misses chunks
+     * written after it (checkpoints are taken at startup, before exports and
+     * at clean shutdown only). That happens after a power loss or a kill:
+     * rebuild from disk instead of serving an index with holes. */
+    superblock_t *sbk = superblock_get();
+    if (best >= 0 && sbk && sbk->last_modified > hdrs[best].saved_ms + 5000ULL) {
+        log_warn("INDEX-CKPT: newest checkpoint (saved %llu) is older than the last "
+                 "storage update (%llu): unclean shutdown, index will be rebuilt",
+                 (unsigned long long)hdrs[best].saved_ms,
+                 (unsigned long long)sbk->last_modified);
+        best = -1;
+        rc = ERROR_INVALID_DATA;
+    }
     if (best >= 0) {
         rc = ckpt_apply_payload(payloads[best], hdrs[best].payload_bytes);
         if (rc == SUCCESS) {
@@ -1072,8 +1085,8 @@ int raw_storage_tl_export_slice_masks(uint8_t camera_id,
                                                        g_tlx_scratch, g_tlx_scratch_cap, NULL);
         if (rc == SUCCESS) {
             for (uint32_t i = 0; i < slots_count; ++i) {
-                /* 2-bit state: consider "has data" when state != 0 */
-                if (tlx_get_state2(g_tlx_scratch, i) != 0u)
+                /* 2-bit state: "has data" only for TL_STATE_DATA */
+                if (tlx_get_state2(g_tlx_scratch, i) == TL_STATE_DATA)
                     tlx_set_bit(video_bits, i);
             }
         } else {
@@ -1088,7 +1101,7 @@ int raw_storage_tl_export_slice_masks(uint8_t camera_id,
                                                        g_tlx_scratch, g_tlx_scratch_cap, NULL);
         if (rc == SUCCESS) {
             for (uint32_t i = 0; i < slots_count; ++i) {
-                if (tlx_get_state2(g_tlx_scratch, i) != 0u)
+                if (tlx_get_state2(g_tlx_scratch, i) == TL_STATE_DATA)
                     tlx_set_bit(audio_bits, i);
             }
         } else {
@@ -1104,7 +1117,7 @@ int raw_storage_tl_export_slice_masks(uint8_t camera_id,
                                                        g_tlx_scratch, g_tlx_scratch_cap, NULL);
         if (rc == SUCCESS) {
             for (uint32_t i = 0; i < slots_count; ++i) {
-                if (tlx_get_state2(g_tlx_scratch, i) != 0u)
+                if (tlx_get_state2(g_tlx_scratch, i) == TL_STATE_DATA)
                     tlx_set_bit(telem_bits, i);
             }
         } else {
@@ -2457,6 +2470,7 @@ static int hb_stream(uint16_t sid, uint64_t *plast_ms, uint64_t now_ms)
     );
 
     *plast_ms = now_ms;
+    return SUCCESS;
 }
 
 /*
@@ -4152,8 +4166,7 @@ int raw_storage_recover()
             }
 
             // advance to next chunk properly
-            uint64_t data_sectors = (header.data_size + STORAGE_SECTOR_SIZE - 1) / STORAGE_SECTOR_SIZE;
-            current_sector += (uint64_t)HEADER_SECTORS + data_sectors;
+            current_sector += VIDEO_CHUNK_SECTORS(header.data_size);
         }
         else
         {
@@ -4222,7 +4235,7 @@ int raw_storage_get_available_chunks(uint8_t camera_id, uint64_t *timestamps,
 
     while (current_sector < current_write_position && chunks_found < max_timestamps)
     {
-        video_chunk_header_t header;
+        video_chunk_header_t header = {0};
         if (read_chunk_header(&header, current_sector) == 0 &&
             header.camera_id == camera_id && header.data_size > 0)
         {
@@ -4232,7 +4245,7 @@ int raw_storage_get_available_chunks(uint8_t camera_id, uint64_t *timestamps,
         }
 
         // Advance to next chunk
-        current_sector += HEADER_SECTORS + ((header.data_size + STORAGE_SECTOR_SIZE - 1) / STORAGE_SECTOR_SIZE);
+        current_sector += VIDEO_CHUNK_SECTORS(header.data_size);
     }
 
     pthread_mutex_unlock(&storage_mutex);
@@ -4547,8 +4560,7 @@ int raw_storage_verify_data_integrity()
                 }
             }
 
-            uint64_t data_sectors = (header.data_size + STORAGE_SECTOR_SIZE - 1) / STORAGE_SECTOR_SIZE;
-            current_sector += (uint64_t)HEADER_SECTORS + data_sectors;
+            current_sector += VIDEO_CHUNK_SECTORS(header.data_size);
 
             /* Once tail-guard triggered — further scanning is pointless (tail is corrupted) */
             if (tail_guard_triggered)
@@ -4782,7 +4794,7 @@ int raw_storage_get_camera_time_range(uint8_t camera_id, uint64_t *first_timesta
 
     while (current_sector < current_write_position)
     {
-        video_chunk_header_t header;
+        video_chunk_header_t header = {0};
         if (read_chunk_header(&header, current_sector) == 0 &&
             header.camera_id == camera_id && header.data_size > 0)
         {
@@ -4795,7 +4807,7 @@ int raw_storage_get_camera_time_range(uint8_t camera_id, uint64_t *first_timesta
         }
 
         // Advance to next chunk
-        current_sector += HEADER_SECTORS + ((header.data_size + STORAGE_SECTOR_SIZE - 1) / STORAGE_SECTOR_SIZE);
+        current_sector += VIDEO_CHUNK_SECTORS(header.data_size);
     }
 
     if (found_data)
@@ -4853,7 +4865,7 @@ int raw_storage_find_chunk_by_timestamp(uint8_t camera_id, uint64_t timestamp,
         }
 
         // Advance to next chunk
-        current_sector += HEADER_SECTORS + ((header->data_size + STORAGE_SECTOR_SIZE - 1) / STORAGE_SECTOR_SIZE);
+        current_sector += VIDEO_CHUNK_SECTORS(header->data_size);
     }
 
     pthread_mutex_unlock(&storage_mutex);
@@ -4876,7 +4888,7 @@ int raw_storage_purge_old_data(uint64_t cutoff_timestamp)
 
     while (current_sector < current_write_position)
     {
-        video_chunk_header_t header;
+        video_chunk_header_t header = {0};
         if (read_chunk_header(&header, current_sector) == 0 && header.data_size > 0)
         {
             if (header.end_timestamp < cutoff_timestamp)
@@ -4888,7 +4900,7 @@ int raw_storage_purge_old_data(uint64_t cutoff_timestamp)
         }
 
         // Advance to next chunk
-        current_sector += HEADER_SECTORS + ((header.data_size + STORAGE_SECTOR_SIZE - 1) / STORAGE_SECTOR_SIZE);
+        current_sector += VIDEO_CHUNK_SECTORS(header.data_size);
     }
 
     log_info("Purged %lu chunks older than %lu", purged_chunks, cutoff_timestamp);
@@ -7330,8 +7342,7 @@ int rebuild_camera_indexes(void)
 				total_rebuilt++;
 			}
 
-			uint64_t data_sectors = (header.data_size + STORAGE_SECTOR_SIZE - 1) / STORAGE_SECTOR_SIZE;
-			current_sector += (uint64_t)HEADER_SECTORS + data_sectors;
+			current_sector += VIDEO_CHUNK_SECTORS(header.data_size);
 		}
 		else
 		{
@@ -7731,7 +7742,7 @@ int find_video_chunks_fast(uint8_t camera_id, uint64_t start_time, uint64_t end_
         return SUCCESS;
     }
 
-    uint32_t start_idx, end_idx;
+    uint32_t start_idx = 0, end_idx = 0;
     int result = find_index_range(index, start_time, end_time, &start_idx, &end_idx);
 
     log_debug("DBG FAST: cam=%u find_index_range rc=%d start_idx=%u end_idx=%u",
@@ -7919,10 +7930,7 @@ int find_video_chunks_linear(uint8_t camera_id,
                     }
 
                     // Advance to next chunk: header + data, sector-aligned
-                    step_sectors =
-                        HEADER_SECTORS +
-                        ((header.data_size + STORAGE_SECTOR_SIZE - 1) /
-                         STORAGE_SECTOR_SIZE);
+                    step_sectors = VIDEO_CHUNK_SECTORS(header.data_size);
                 }
             }
         }

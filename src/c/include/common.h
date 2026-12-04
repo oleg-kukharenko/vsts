@@ -20,6 +20,10 @@
 #define DEFAULT_BLOCK_SIZE_SECTORS 256
 #define MAX_RETRY_ATTEMPTS 3
 #define HEADER_SECTORS 1
+/* Sectors taken by one video chunk on disk: the 48-byte header and the data
+ * are written together and padded to a whole sector (raw_storage.c). */
+#define VIDEO_CHUNK_SECTORS(data_size) \
+    ((sizeof(video_chunk_header_t) + (uint64_t)(data_size) + STORAGE_SECTOR_SIZE - 1) / STORAGE_SECTOR_SIZE)
 
 // [CONFIG] → g_cfg->write_timeout_ms
 // #define WRITE_TIMEOUT_MS 5000

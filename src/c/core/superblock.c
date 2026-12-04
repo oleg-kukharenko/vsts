@@ -579,12 +579,13 @@ int superblock_load(void) {
             log_warn("Superblock is invalid or missing; refusing to auto-format on load");
             return ERROR_STORAGE_NOT_READY;
     }
+    return ERROR_STORAGE_NOT_READY;
 }
  
 
 int superblock_save(void) {
     superblock_t* sb = superblock_get();  // FIXED
-    sb->last_modified = time(NULL);
+    sb->last_modified = (uint64_t)time(NULL) * 1000ULL;  /* ms, as everywhere else */
     
     // Write superblock to disk
     if (write_superblock(sb) != 0) {

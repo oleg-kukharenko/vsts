@@ -1405,8 +1405,14 @@ int process_incoming_data(void)
     {
         ensure_can_reader_started();
 
+        /* Store at telemetry.can_rate_hz: the CAN area and the export's
+         * read window are sized for that rate, while the bus delivers
+         * snapshots much faster (the emulator sends every PGN at 100 Hz). */
+        static uint64_t s_last_can_store_ms = 0;
+        const uint64_t can_period_ms = CAN_UPDATE_RATE > 0 ? 1000u / (uint64_t)CAN_UPDATE_RATE : 100u;
         can_data_t c;
-        if (can_reader_consume_snapshot(&c)) {
+        if (now_ms - s_last_can_store_ms >= can_period_ms && can_reader_consume_snapshot(&c)) {
+            s_last_can_store_ms = now_ms;
             int wrc = data_synchronizer_write_can(&c);
             if (wrc != SUCCESS) {
                 log_error("CAN: data_synchronizer_write_can failed: %d", wrc);

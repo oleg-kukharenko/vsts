@@ -974,7 +974,9 @@ static inline uint8_t get_2bit_state(const uint8_t *two_bits, uint32_t i)
 static void fill_presence_from_2bit(const uint8_t *two_bits, uint32_t slots, uint8_t *dst1)
 {
     for (uint32_t i = 0; i < slots; i++) {
-        if (get_2bit_state(two_bits, i) != 0) {
+        /* Present only for DATA (1). GAP (2) means "stream expected, no
+           data" and must render as NO SIGNAL; EMPTY (0) means not recorded. */
+        if (get_2bit_state(two_bits, i) == 1u) {
             set_bit1(dst1, i);
         }
     }
@@ -983,7 +985,9 @@ static void fill_presence_from_2bit(const uint8_t *two_bits, uint32_t slots, uin
 static void or_presence_from_2bit(const uint8_t *two_bits, uint32_t slots, uint8_t *dst1)
 {
     for (uint32_t i = 0; i < slots; i++) {
-        if (get_2bit_state(two_bits, i) != 0) {
+        /* Present only for DATA (1). GAP (2) means "stream expected, no
+           data" and must render as NO SIGNAL; EMPTY (0) means not recorded. */
+        if (get_2bit_state(two_bits, i) == 1u) {
             set_bit1(dst1, i);
         }
     }
@@ -1583,8 +1587,10 @@ static void* server_loop(void* arg)
         return NULL;
     }
 
-    // Set socket permissions
-    chmod(SOCKET_PATH, 0666);
+    // Owner only: every client (exporter, MQTT bridge, tools, dashboard in
+    // local mode) runs as the recorder user. FORMAT and SHUTDOWN are not
+    // authenticated, so the socket must not be writable by others.
+    chmod(SOCKET_PATH, 0600);
 
     log_info("Command server started on %s", SOCKET_PATH);
     system_log_add_entry(EVENT_TYPE_SYSTEM, 0, SEVERITY_INFO, "Command server started");
