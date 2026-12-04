@@ -37,7 +37,7 @@ func buildEventXLSX(evt *eventDetailJSON, blockIdx int) (*excelize.File, error) 
 	// A3 Landscape page setup
 	f.SetPageLayout(sheet,
 		&excelize.PageLayoutOptions{
-			Size:        &[]int{8}[0],  // 8 = A3
+			Size:        &[]int{8}[0], // 8 = A3
 			Orientation: &[]string{"landscape"}[0],
 		},
 	)
@@ -66,8 +66,12 @@ func buildEventXLSX(evt *eventDetailJSON, blockIdx int) (*excelize.File, error) 
 	// Fixed interval: trigger ± pre/post seconds (from daemon config)
 	preSec := evt.PreSeconds
 	postSec := evt.PostSeconds
-	if preSec == 0 { preSec = 30 }  // fallback
-	if postSec == 0 { postSec = 20 }
+	if preSec == 0 {
+		preSec = 30
+	} // fallback
+	if postSec == 0 {
+		postSec = 20
+	}
 	startWall := triggerWall.Add(-time.Duration(preSec) * time.Second)
 	endWall := triggerWall.Add(time.Duration(postSec) * time.Second)
 
@@ -164,12 +168,24 @@ func buildEventXLSX(evt *eventDetailJSON, blockIdx int) (*excelize.File, error) 
 		ayG := float64(s.AccelY) / 9.81
 		azG := float64(s.AccelZ-9.81) / 9.81
 
-		if axG < axMin { axMin = axG }
-		if axG > axMax { axMax = axG }
-		if ayG < ayMin { ayMin = ayG }
-		if ayG > ayMax { ayMax = ayG }
-		if speedKmh < spdMin { spdMin = speedKmh }
-		if speedKmh > spdMax { spdMax = speedKmh }
+		if axG < axMin {
+			axMin = axG
+		}
+		if axG > axMax {
+			axMax = axG
+		}
+		if ayG < ayMin {
+			ayMin = ayG
+		}
+		if ayG > ayMax {
+			ayMax = ayG
+		}
+		if speedKmh < spdMin {
+			spdMin = speedKmh
+		}
+		if speedKmh > spdMax {
+			spdMax = speedKmh
+		}
 
 		sWall := wallTimeForSample(s.TimestampMs, evt.TriggerTimeMs, evt.TriggerWallSec)
 		f.SetCellValue(sheet, cell(1, row), fmtWallTime(sWall))
@@ -187,7 +203,9 @@ func buildEventXLSX(evt *eventDetailJSON, blockIdx int) (*excelize.File, error) 
 	// Compute tight Y-axis bounds with small padding
 	yBounds := func(mn, mx float64) (*float64, *float64) {
 		pad := (mx - mn) * 0.05
-		if pad < 0.1 { pad = 0.1 }
+		if pad < 0.1 {
+			pad = 0.1
+		}
 		lo := math.Floor((mn-pad)*10) / 10
 		hi := math.Ceil((mx+pad)*10) / 10
 		return &lo, &hi

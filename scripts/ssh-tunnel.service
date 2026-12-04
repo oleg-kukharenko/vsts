@@ -24,11 +24,11 @@ ExecStart=/usr/bin/autossh -M 0 -N \
     -o "ServerAliveInterval 30" \
     -o "ServerAliveCountMax 3" \
     -o "ExitOnForwardFailure yes" \
-    -o "StrictHostKeyChecking no" \
+    -o "StrictHostKeyChecking accept-new" \
     -i /home/vsts/.ssh/vps_tunnel \
     -R ${STAND_TUNNEL_PORT}:localhost:22 \
     -L ${STAND_MQTT_PORT}:localhost:${STAND_MQTT_PORT} \
-    root@${VPS_HOST}
+    ${TUNNEL_USER}@${VPS_HOST}
 Restart=always
 RestartSec=10
 

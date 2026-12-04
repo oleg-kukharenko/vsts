@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 )
 
 // SSH connection config.
@@ -754,13 +755,23 @@ func sshConfig() (*ssh.ClientConfig, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse SSH key: %w", err)
 	}
-	// NOTE: SSH goes to localhost:2223 (reverse tunnel from stand).
-	// Host key changes when stand is reinstalled. For PoC, accept any key.
-	// Production: pin host key fingerprint or use known_hosts file.
+	// The recorder is reached through the reverse tunnel on localhost. Set
+	// STAND_KNOWN_HOSTS to a known_hosts file with the recorder's host key
+	// (ssh-keyscan -p $STAND_TUNNEL_PORT 127.0.0.1) to verify it; without it
+	// any host key is accepted, which is acceptable only while the tunnel
+	// port is reachable from the server itself and nothing else.
+	hostKeyCB := ssh.InsecureIgnoreHostKey() //nolint:gosec — see comment above
+	if f := os.Getenv("STAND_KNOWN_HOSTS"); f != "" {
+		cb, err := knownhosts.New(f)
+		if err != nil {
+			return nil, fmt.Errorf("STAND_KNOWN_HOSTS: %w", err)
+		}
+		hostKeyCB = cb
+	}
 	return &ssh.ClientConfig{
 		User:            sshUser,
 		Auth:            []ssh.AuthMethod{ssh.PublicKeys(signer)},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec — PoC, tunnel-only
+		HostKeyCallback: hostKeyCB,
 		Timeout:         sshTimeout,
 	}, nil
 }

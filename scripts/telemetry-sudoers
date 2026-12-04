@@ -1,8 +1,13 @@
-# Passwordless sudo for telemetry process management (used by Go web server via SSH).
+# Passwordless sudo for the few root commands the recorder user runs:
+# vcan0 setup in telemetry-autostart.sh, and the cleanup and service stop the
+# dashboard issues over SSH (src/web_server_go/handlers/ssh.go). Arguments
+# must match exactly; nothing else is allowed.
 # Replace "vsts" with the recorder user.
 # Install: sudo cp scripts/telemetry-sudoers /etc/sudoers.d/telemetry && sudo chmod 440 /etc/sudoers.d/telemetry
 # Validate: sudo visudo -cf /etc/sudoers.d/telemetry
 
-vsts ALL=(ALL) NOPASSWD: /usr/bin/pkill
-vsts ALL=(ALL) NOPASSWD: /usr/bin/killall
-vsts ALL=(ALL) NOPASSWD: /bin/rm -f /tmp/drm.sock /tmp/telemetry_daemon.sock /tmp/telemetry_poc.lock
+vsts ALL=(root) NOPASSWD: /usr/sbin/modprobe vcan
+vsts ALL=(root) NOPASSWD: /usr/sbin/ip link add dev vcan0 type vcan
+vsts ALL=(root) NOPASSWD: /usr/sbin/ip link set vcan0 up
+vsts ALL=(root) NOPASSWD: /usr/bin/systemctl stop telemetry
+vsts ALL=(root) NOPASSWD: /usr/bin/rm -f /tmp/drm.sock /tmp/telemetry_daemon.sock /tmp/telemetry_poc.lock /tmp/telemetry_gps.fifo /tmp/telemetry_sensors.json /tmp/telemetry_rssi.json /tmp/drm_bus_context.json /tmp/drm_depth_active

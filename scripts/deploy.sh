@@ -72,7 +72,7 @@ stand_ssh() {
     if [ "$STAND_DIRECT" = 1 ]; then
         ssh -o ConnectTimeout=10 "$STAND_HOST" "$1"
     else
-        ssh "$VPS_REMOTE" "ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
+        ssh "$VPS_REMOTE" "ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 \
             -i $STAND_SSH_KEY_ON_VPS ${STAND_SSH_USER:-vsts}@localhost -p $STAND_TUNNEL_PORT \"$1\""
     fi
 }
@@ -85,7 +85,7 @@ stand_scp_to() {
     else
         local tmp="/tmp/deploy.$(basename "$src").$$"
         scp -q "$src" "$VPS_REMOTE:$tmp" || return 1
-        ssh "$VPS_REMOTE" "scp -o StrictHostKeyChecking=no \
+        ssh "$VPS_REMOTE" "scp -o StrictHostKeyChecking=accept-new \
             -i $STAND_SSH_KEY_ON_VPS -P $STAND_TUNNEL_PORT \
             $tmp ${STAND_SSH_USER:-vsts}@localhost:$dst && rm -f $tmp"
     fi
@@ -257,8 +257,11 @@ scp -q "$NETWORK_ENV" "$VPS_REMOTE:/etc/telemetry/network.env" \
 
 # systemd unit. The nginx site (deploy/nginx/vsts.conf) is installed once by
 # hand and is not touched here.
-scp -q "$GO_DIR/config/telemetry-go.service" \
+scp -q "$ROOT_DIR/deploy/systemd/telemetry-go.service" \
     "$VPS_REMOTE:/etc/systemd/system/telemetry-go.service"
+ssh "$VPS_REMOTE" 'id vsts >/dev/null 2>&1 || useradd --system --home /var/www/telemetry-go vsts
+    chown -R vsts:vsts /var/www/telemetry/exports
+    [ -f /etc/telemetry/ssh_key ] && chown root:vsts /etc/telemetry/ssh_key && chmod 640 /etc/telemetry/ssh_key; true' 
 
 # === PHASE 7b: Deploy network.env + autossh unit to stand ===================
 log "7/9" "Deploying network.env + ssh-tunnel.service -> stand…"

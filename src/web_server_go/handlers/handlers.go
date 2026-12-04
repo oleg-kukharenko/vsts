@@ -21,9 +21,9 @@ type Handler struct {
 
 // Subdirectory constants within exportsDir.
 const (
-	SubdirVideoExport    = "video_export"
+	SubdirVideoExport     = "video_export"
 	SubdirIncidentReports = "incident_reports"
-	SubdirIncidentVideo  = "incident_video"
+	SubdirIncidentVideo   = "incident_video"
 )
 
 // New creates a Handler with the given directories.
@@ -39,9 +39,11 @@ func New(exportsDir, staticDir, formatPassword string) *Handler {
 	}
 }
 
-func (h *Handler) videoExportDir() string    { return filepath.Join(h.exportsDir, SubdirVideoExport) }
-func (h *Handler) incidentReportsDir() string { return filepath.Join(h.exportsDir, SubdirIncidentReports) }
-func (h *Handler) incidentVideoDir() string  { return filepath.Join(h.exportsDir, SubdirIncidentVideo) }
+func (h *Handler) videoExportDir() string { return filepath.Join(h.exportsDir, SubdirVideoExport) }
+func (h *Handler) incidentReportsDir() string {
+	return filepath.Join(h.exportsDir, SubdirIncidentReports)
+}
+func (h *Handler) incidentVideoDir() string { return filepath.Join(h.exportsDir, SubdirIncidentVideo) }
 
 // Index serves static/index.html (GET /).
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {

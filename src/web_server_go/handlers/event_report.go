@@ -371,7 +371,6 @@ func (h *Handler) DeleteIncidentVideo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"deleted": safeName})
 }
 
-
 // cleanupOldReports keeps only the last maxKeep event report files, deleting oldest.
 func (h *Handler) cleanupOldReports(maxKeep int) {
 	dir := h.incidentReportsDir()

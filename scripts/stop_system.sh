@@ -7,6 +7,12 @@ echo "=== Stopping telemetry system ==="
 # NOTE: killall truncates process names to 15 chars (/proc/PID/comm),
 # so "emitter_telemetry" (19 chars) would be missed. Use pkill -f instead.
 
+# 0. Thaw cgroups frozen by drm_manager: a frozen process does not handle
+#    SIGTERM until it is thawed.
+for f in /sys/fs/cgroup/telemetry.slice/*/cgroup.freeze; do
+    [ -w "$f" ] && echo 0 >"$f" 2>/dev/null || true
+done
+
 # 1. Graceful stop (SIGTERM)
 echo "  Sending SIGTERM..."
 killall -q mqtt_export_service emitter_video_gui telemetry_poc drm_manager passenger_counter emitter_depth 2>/dev/null || true

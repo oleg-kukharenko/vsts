@@ -1,0 +1,34 @@
+# Dashboard server (Go). Install as /etc/systemd/system/telemetry-go.service.
+#   systemctl enable --now telemetry-go
+#   journalctl -u telemetry-go -f
+#
+# Runs as an unprivileged user "vsts" (create it on the server with
+# useradd --system --home /var/www/telemetry-go vsts). The user needs:
+#   - write access to /var/www/telemetry/exports (exports, event reports;
+#     /var/www/telemetry-go/exports is a symlink to it, see scripts/deploy.sh);
+#   - read access to the SSH key for the recorder:
+#       chown root:vsts /etc/telemetry/ssh_key && chmod 640 /etc/telemetry/ssh_key
+# STAND_* variables, OWNER_IP, VSTS_GATE_CODE and FORMAT_PASSWORD come from
+# /etc/telemetry/network.env (see config/network.env.example).
+
+[Unit]
+Description=VSTS dashboard server
+After=network.target mosquitto.service
+
+[Service]
+Type=simple
+User=vsts
+Group=vsts
+WorkingDirectory=/var/www/telemetry-go
+EnvironmentFile=/etc/telemetry/network.env
+ExecStart=/var/www/telemetry-go/telemetry_web_server --host 127.0.0.1 --port 5001 --ssh-key /etc/telemetry/ssh_key --mqtt-ws http://127.0.0.1:9001
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/www/telemetry/exports
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
