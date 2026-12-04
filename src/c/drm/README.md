@@ -7,7 +7,7 @@ command-line client.
 | File | What |
 |---|---|
 | `drm_manager.c` | main loop, priority profiles, register, apply, CPU-load throttling |
-| `drm_cgroup.c` | cgroup files: scopes, `cpu.max`, `cpu.weight`, `memory.high`, freeze |
+| `drm_cgroup.c` | cgroup files: scopes, `cpu.max`, `cpu.weight`, freeze |
 | `drm_ipc_server.c`, `drm_protocol.h`, `drm_client.h` | `/tmp/drm.sock` protocol, server, header-only client |
 | `drm_ctl.c` | `status`, `ps`, `set-priority`, `force-context`, `incident`, … |
 

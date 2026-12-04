@@ -74,14 +74,18 @@ void drm_init_default_profiles(drm_resource_profile_t profiles[PROC_PRIO_COUNT])
      * Memory is a soft limit (memory.high). Above it the kernel reclaims
      * continuously, which nearly stops the group; the export of 720p video
      * needs about 1 GB, so the lower levels limit CPU, not memory. */
+    /* BACKGROUND and LOW have no hard CPU cap (quota 0 = "max"): under
+     * contention their low weight gives way to everything above them, and
+     * when the CPU is idle they use it. A hard 0.5-core cap made a one-minute
+     * export on a machine without a GPU take over six minutes. */
     profiles[PROC_PRIO_BACKGROUND] = (drm_resource_profile_t){
-        .cpu_quota_us = 50000, .cpu_period_us = period,
+        .cpu_quota_us = 0, .cpu_period_us = period,
         .cpu_weight = 20, .memory_max = 1610612736  /* 1.5 GB */
     };
 
     /* LOW */
     profiles[PROC_PRIO_LOW] = (drm_resource_profile_t){
-        .cpu_quota_us = 50000, .cpu_period_us = period,
+        .cpu_quota_us = 0, .cpu_period_us = period,
         .cpu_weight = 50, .memory_max = 1610612736  /* 1.5 GB */
     };
 

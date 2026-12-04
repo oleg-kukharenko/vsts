@@ -281,7 +281,13 @@ int drm_cgroup_write_limits(const char *scope_name,
             rc = -1;
     }
 
-    if (drm_cgroup_write_memory(scope_name, profile->memory_max) < 0)
+    /* Memory is not limited: the priority's memory figure is a budget for
+     * accounting (and the figure shown for simulated processes). A real
+     * process such as an export needs memory in proportion to its work
+     * (1-2 GB for a 720p minute); a hard limit OOM-killed it and a soft
+     * limit (memory.high) stalled it in constant reclaim. Clear any limit a
+     * previous version left behind. */
+    if (drm_cgroup_write_memory(scope_name, 0) < 0)
         rc = -1;
 
     return rc;
