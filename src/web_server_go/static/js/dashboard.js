@@ -556,8 +556,10 @@ function setGpsBlinking(on) {
 
 function initMap() {
     map = L.map("map");
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "&copy; OpenStreetMap",
+    // Public OSM tiles are for light use only; point this at your own tile
+    // server for production (https://operations.osmfoundation.org/policies/tiles/).
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 19,
     }).addTo(map);
 

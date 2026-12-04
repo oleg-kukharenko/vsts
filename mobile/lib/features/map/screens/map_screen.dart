@@ -147,6 +147,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.telemetry.mobile',
                   ),
+                  const SimpleAttributionWidget(
+                    source: Text('OpenStreetMap contributors'),
+                  ),
                   // Track polyline
                   if (track.length >= 2)
                     PolylineLayer(
