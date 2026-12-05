@@ -586,9 +586,23 @@ The examples use 192.0.2.11 for host A and 192.0.2.12 for host B.
    ffprobe -rtsp_transport tcp rtsp://192.0.2.11:8554/stream
    ```
 
-4. Start the recorder without the local camera emulator: run section 8 by
-   hand and leave out the `emitter_video_gui` line, or run
-   `NO_VIDEO_EMITTER=1 ./scripts/telemetry-autostart.sh`.
+4. Add `CAMERA_EMULATOR_HOST=192.0.2.11` to `/etc/telemetry/network.env`.
+   `telemetry-autostart.sh` and the dashboard's Start button then do not
+   start a local camera emulator (`NO_VIDEO_EMITTER=1` does the same for a
+   one-off run of the script). The dashboard counts the emulator as running
+   while host A answers on port 8554, and the resource view marks it
+   `remote` and leaves it out of the process count.
+5. The dashboard switches cameras through the emulator's control socket,
+   `/tmp/emitter_control.sock`, which exists only on host A. To make the
+   camera buttons work, forward it to host B over SSH (key login from host
+   B to host A is required):
+
+   ```bash
+   ssh -N -o ExitOnForwardFailure=yes -o StreamLocalBindUnlink=yes \
+       -L /tmp/emitter_control.sock:/tmp/emitter_control.sock 192.0.2.11
+   ```
+
+   Run it as a systemd service with `Restart=always` to keep it up.
 
 Because RTP travels inside the RTSP TCP connection, only TCP ports
 8554…8554+N-1 on host A have to be reachable; no UDP ports are needed. The

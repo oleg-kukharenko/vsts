@@ -108,7 +108,9 @@ var processes = []struct {
 	Sudo bool
 	Auto bool // Start on system start; false = managed by DRM scenarios
 }{
-	{"emitter_video_gui", "QT_QPA_PLATFORM=offscreen setsid ./build/emitter_video_gui --all-on </dev/null >/dev/null 2>&1 &", false, true},
+	// Skipped when CAMERA_EMULATOR_HOST is set in the stand's network.env:
+	// the cameras then come from another machine (two-machine stand).
+	{"emitter_video_gui", `[ -z "$(. /etc/telemetry/network.env 2>/dev/null; echo "$CAMERA_EMULATOR_HOST")" ] && QT_QPA_PLATFORM=offscreen setsid ./build/emitter_video_gui --all-on </dev/null >/dev/null 2>&1 &`, false, true},
 	{"emitter_telemetry", "setsid ./build/emitter_telemetry </dev/null >/dev/null 2>&1 &", false, true},
 	{"emitter_depth", "setsid ./build/emitter_depth --no-viewer </dev/null >/dev/null 2>&1 &", false, false},
 	{"telemetry_poc", "setsid ./build/telemetry_poc --foreground </dev/null >logs/daemon.log 2>&1 &", false, true},
@@ -897,9 +899,16 @@ func checkProcesses() ([]ProcessInfo, error) {
 	// Check ALL processes (Auto + DRM-managed) so status accurately reflects reality.
 	var checks []string
 	for i, p := range processes {
+		probe := fmt.Sprintf("pidof %s > /dev/null 2>&1", p.Name)
+		if p.Name == "emitter_video_gui" {
+			// Two-machine stand: the emulator runs on CAMERA_EMULATOR_HOST
+			// (set in the stand's network.env). It counts as running when
+			// its first RTSP port answers.
+			probe = `{ ` + probe + ` || { CAMERA_EMULATOR_HOST=$(. /etc/telemetry/network.env 2>/dev/null; echo "$CAMERA_EMULATOR_HOST"); ` +
+				`[ -n "$CAMERA_EMULATOR_HOST" ] && timeout 1 bash -c "</dev/tcp/$CAMERA_EMULATOR_HOST/8554" 2>/dev/null; }; }`
+		}
 		checks = append(checks,
-			fmt.Sprintf(`pidof %s > /dev/null 2>&1 && echo "%d:1" || echo "%d:0"`,
-				p.Name, i, i))
+			fmt.Sprintf(`%s && echo "%d:1" || echo "%d:0"`, probe, i, i))
 	}
 	// Prepend hostname check so we can verify we're on the right machine
 	script := "hostname; " + strings.Join(checks, "; ")

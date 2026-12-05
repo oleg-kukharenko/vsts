@@ -231,6 +231,7 @@ function updateProcesses(data) {
                 mem_mb:         srv.mem_mb || 0,
                 cpu_weight:     srv.cpu_weight || 0,
                 cpu_quota:      srv.cpu_quota || 0,
+                remote:         !!srv.remote,
             });
         } else if (prev) {
             merged.push(prev);
@@ -262,6 +263,7 @@ function updateProcesses(data) {
     for (var j = 0; j < merged.length; j++) {
         if (merged[j].name === "system") continue;
         if (PROC_ORDER_REAL.indexOf(merged[j].name) < 0) continue;
+        if (merged[j].remote) continue;  // runs on another machine
         realTotal++;
         if (merged[j].pid > 0) realRunning++;
     }
@@ -499,7 +501,7 @@ function patchProcessTable() {
         }
 
         cells[2].className = "text-end text-muted";
-        const pidStr = p.pid > 0 ? "" + p.pid : "\u2014";
+        const pidStr = p.pid > 0 ? "" + p.pid : (p.remote ? "remote" : "\u2014");
         if (cells[2].textContent !== pidStr) cells[2].textContent = pidStr;
 
         if (cells[3].dataset.prio !== p.priority) {

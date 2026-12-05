@@ -225,6 +225,33 @@ static const proc_template_t PROC_TEMPLATES[] = {
 };
 #define NUM_TEMPLATES (sizeof(PROC_TEMPLATES) / sizeof(PROC_TEMPLATES[0]))
 
+/* Two-machine stand: the camera emulator runs on CAMERA_EMULATOR_HOST, so it
+   is never in this machine's /proc. Taken from the environment or from
+   /etc/telemetry/network.env (the dashboard's Start does not export it).
+   Read once: the setting changes only with a redeploy. */
+static int camera_emulator_is_remote(void)
+{
+    static int cached = -1;
+    if (cached >= 0) return cached;
+    cached = 0;
+    const char *env = getenv("CAMERA_EMULATOR_HOST");
+    if (env && env[0]) return cached = 1;
+    FILE *f = fopen("/etc/telemetry/network.env", "r");
+    if (!f) return cached;
+    char line[256];
+    while (fgets(line, sizeof(line), f)) {
+        const char *s = line;
+        while (*s == ' ' || *s == '\t') s++;
+        if (strncmp(s, "export ", 7) == 0) s += 7;
+        if (strncmp(s, "CAMERA_EMULATOR_HOST=", 21) != 0) continue;
+        s += 21;
+        if (*s == '"' || *s == '\'') s++;
+        if (*s && *s != '"' && *s != '\'' && *s != '\n' && *s != '#') cached = 1;
+    }
+    fclose(f);
+    return cached;
+}
+
 /* DRM manager may register processes under different names.
    Map those names to our display_name so merge works correctly. */
 typedef struct {
@@ -1279,6 +1306,8 @@ static void publish_drm_processes(drm_mqtt_publisher_t *pub) {
         cJSON_AddNumberToObject(p, "io_mbps", 0);
         cJSON_AddNumberToObject(p, "cpu_quota", 0);
         cJSON_AddNumberToObject(p, "cpu_weight", weight);
+        if (strcmp(tmpl->display_name, "video_emu") == 0 && camera_emulator_is_remote())
+            cJSON_AddBoolToObject(p, "remote", 1);
         cJSON_AddItemToArray(arr, p);
     }
 

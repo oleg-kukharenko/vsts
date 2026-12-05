@@ -41,9 +41,10 @@ rm -f /tmp/telemetry_daemon.sock /tmp/drm.sock /tmp/telemetry_poc.lock \
 setsid ./build/emitter_telemetry </dev/null >"logs/emitter_telemetry.log" 2>&1 &
 echo "  emitter_telemetry PID=$!"
 
-# 2. Video emitter (all cameras, offscreen). Set NO_VIDEO_EMITTER=1 when the
-#    cameras run on another host (cameras.emitter_host in config/system.yaml).
-if [ "${NO_VIDEO_EMITTER:-0}" != "1" ]; then
+# 2. Video emitter (all cameras, offscreen). Skipped with NO_VIDEO_EMITTER=1
+#    or with CAMERA_EMULATOR_HOST set (in /etc/telemetry/network.env): the
+#    cameras then run on another host (cameras.emitter_host in system.yaml).
+if [ "${NO_VIDEO_EMITTER:-0}" != "1" ] && [ -z "${CAMERA_EMULATOR_HOST:-}" ]; then
     QT_QPA_PLATFORM=offscreen setsid ./build/emitter_video_gui --all-on </dev/null >"logs/emitter_video.log" 2>&1 &
     echo "  emitter_video_gui PID=$!"
 fi
