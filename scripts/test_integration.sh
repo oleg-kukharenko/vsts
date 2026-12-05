@@ -10,6 +10,7 @@
 #   5. a 20-second export of camera 1 produces a playable MKV;
 #   6. after kill -9 of the daemon and a restart, data recorded after the last
 #      index checkpoint can still be exported;
+#   7. after a clean stop and a restart, the index loads from its checkpoint;
 # and stops everything. Needs what scripts/demo.sh needs (sudo for vcan0 and
 # setcap). Takes about 4 minutes after the build.
 #
@@ -95,6 +96,19 @@ if TL_CONFIG="$DEMO_DIR/system.yaml" ./build/video_export tl-mjpeg --cam 0 \
         pass "after kill -9 and restart, data recorded after the last index checkpoint exports ($((total - ${nosig:-0}))/$total frames with video)"
     else fail "export after kill -9: ${nosig:-?} of ${total:-?} frames have no video"; fi
 else fail "export after kill -9: $(tail -2 "$DEMO_DIR/test_export2.log")"; fi
+
+# 7. Clean stop: SIGTERM saves the index checkpoint, so the next start loads
+#    it instead of rescanning the video area.
+sleep 10
+pkill -TERM -x telemetry_poc
+for _ in $(seq 1 90); do pgrep -x telemetry_poc >/dev/null || break; sleep 1; done
+rm -f /tmp/telemetry_daemon.sock /tmp/telemetry_poc.lock
+TL_CONFIG="$DEMO_DIR/system.yaml" setsid ./build/telemetry_poc --foreground \
+    >"$DEMO_DIR/daemon_restart2.log" 2>&1 < /dev/null &
+for _ in $(seq 1 60); do [ -S /tmp/telemetry_daemon.sock ] && break; sleep 1; done
+if grep -q 'Indexes restored from checkpoint' "$DEMO_DIR/daemon_restart2.log"; then
+    pass "after a clean stop the index loads from the checkpoint"
+else fail "after a clean stop: $(grep -m1 -E 'INDEX-CKPT|Checkpoint invalid' "$DEMO_DIR/daemon_restart2.log")"; fi
 
 echo
 if [ "$fails" -eq 0 ]; then echo "All checks passed."; else echo "$fails check(s) failed; logs in $DEMO_DIR and logs/"; fi

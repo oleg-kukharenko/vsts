@@ -3644,6 +3644,15 @@ int raw_storage_read_video_chunks(uint8_t camera_id, uint64_t start_time,
 }
 
 
+/* Last result of raw_storage_get_info. The status and health requests call
+ * it, and the writer threads hold storage_mutex for the whole of a write,
+ * which on a slow device is seconds; clients give up after 2 s. When the
+ * lock is busy, a result up to INFO_CACHE_MAX_AGE_MS old is returned. */
+#define INFO_CACHE_MAX_AGE_MS 60000ULL
+static pthread_mutex_t g_info_cache_lock = PTHREAD_MUTEX_INITIALIZER;
+static storage_info_t g_info_cache;
+static uint64_t g_info_cache_ms = 0;
+
 int raw_storage_get_info(storage_info_t *info)
 {
     if (!info)
@@ -3651,7 +3660,16 @@ int raw_storage_get_info(storage_info_t *info)
         return ERROR_INVALID_PARAMETER;
     }
 
-    pthread_mutex_lock(&storage_mutex);
+    if (pthread_mutex_trylock(&storage_mutex) != 0)
+    {
+        uint64_t now_ms = get_system_timestamp_ms();
+        pthread_mutex_lock(&g_info_cache_lock);
+        int fresh = g_info_cache_ms != 0 && now_ms - g_info_cache_ms < INFO_CACHE_MAX_AGE_MS;
+        if (fresh) *info = g_info_cache;
+        pthread_mutex_unlock(&g_info_cache_lock);
+        if (fresh) return SUCCESS;
+        pthread_mutex_lock(&storage_mutex);
+    }
 
     // Get file/device size information
     struct stat st;
@@ -3722,10 +3740,20 @@ int raw_storage_get_info(storage_info_t *info)
     }
 
     pthread_mutex_unlock(&storage_mutex);
+
+    pthread_mutex_lock(&g_info_cache_lock);
+    g_info_cache = *info;
+    g_info_cache_ms = get_system_timestamp_ms();
+    pthread_mutex_unlock(&g_info_cache_lock);
     return SUCCESS;
 }
 
 // Implementation of data write counters
+#define COUNTERS_CACHE_MAX_AGE_MS 10000ULL
+static pthread_mutex_t g_counters_cache_lock = PTHREAD_MUTEX_INITIALIZER;
+static data_counters_t g_counters_cache;
+static uint64_t g_counters_cache_ms = 0;
+
 int raw_storage_get_data_counters(data_counters_t *counters)
 {
     if (!counters)
@@ -3740,7 +3768,24 @@ int raw_storage_get_data_counters(data_counters_t *counters)
 
     data_synchronizer_get_video_counters(&frames_enq, &frames_wr, &frames_dr);
 
-    pthread_mutex_lock(&storage_mutex);
+    /* See raw_storage_get_info: when a write holds the lock, return the last
+     * result (at most COUNTERS_CACHE_MAX_AGE_MS old) with fresh frame counts. */
+    if (pthread_mutex_trylock(&storage_mutex) != 0)
+    {
+        uint64_t now_ms = get_system_timestamp_ms();
+        pthread_mutex_lock(&g_counters_cache_lock);
+        int fresh = g_counters_cache_ms != 0 && now_ms - g_counters_cache_ms < COUNTERS_CACHE_MAX_AGE_MS;
+        if (fresh) *counters = g_counters_cache;
+        pthread_mutex_unlock(&g_counters_cache_lock);
+        if (fresh)
+        {
+            counters->video_frames_enqueued = frames_enq;
+            counters->video_frames_written  = frames_wr;
+            counters->video_frames_dropped  = frames_dr;
+            return SUCCESS;
+        }
+        pthread_mutex_lock(&storage_mutex);
+    }
 
     if (!storage_initialized || storage_fd < 0)
     {
@@ -3940,6 +3985,11 @@ int raw_storage_get_data_counters(data_counters_t *counters)
     }
 
     pthread_mutex_unlock(&storage_mutex);
+
+    pthread_mutex_lock(&g_counters_cache_lock);
+    g_counters_cache = *counters;
+    g_counters_cache_ms = get_system_timestamp_ms();
+    pthread_mutex_unlock(&g_counters_cache_lock);
     return SUCCESS;
 }
 
@@ -4935,17 +4985,21 @@ int raw_storage_get_free_space(uint64_t *free_sectors, uint64_t *used_sectors)
         return ERROR_INVALID_PARAMETER;
     }
 
-    pthread_mutex_lock(&storage_mutex);
-
-    uint64_t total_data_sectors = superblock_get()->total_sectors - superblock_get()->data_start_sector;
-    uint64_t used_data_sectors = current_write_position - superblock_get()->data_start_sector;
+    /* No storage lock: the status request calls this, and the writer
+     * threads hold the lock for the duration of a write, which on a slow
+     * device is seconds. The layout fields are fixed after initialisation
+     * and current_write_position changes only on init and reset. */
+    const superblock_t *sb = superblock_get();
+    uint64_t pos = __atomic_load_n(&current_write_position, __ATOMIC_RELAXED);
+    uint64_t total_data_sectors = sb->total_sectors - sb->data_start_sector;
+    uint64_t used_data_sectors = pos > sb->data_start_sector ? pos - sb->data_start_sector : 0;
+    if (used_data_sectors > total_data_sectors) used_data_sectors = total_data_sectors;
 
     if (free_sectors)
         *free_sectors = total_data_sectors - used_data_sectors;
     if (used_sectors)
         *used_sectors = used_data_sectors;
 
-    pthread_mutex_unlock(&storage_mutex);
     return SUCCESS;
 }
 

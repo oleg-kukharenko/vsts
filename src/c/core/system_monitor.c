@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include <sys/statvfs.h>
 #include <time.h>
+#include <pthread.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -370,8 +371,29 @@ int system_monitor_check_gpu_health(void) {
     return ERROR_INVALID_PARAMETER;
 }
 
+/* Connectivity check: TCP connect to a DNS server. The status request runs
+ * it, and clients give up after 2 s, so the result is cached for
+ * NET_CHECK_CACHE_S seconds and the connect waits at most 500 ms. */
+#define NET_CHECK_CACHE_S 30
+static int net_health_probe(void);
+
 int system_monitor_check_net_health(void) {
-    // Real connectivity check: TCP connect to DNS with 2s timeout
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    static time_t checked_at = 0;
+    static int cached_rc = SUCCESS;
+
+    pthread_mutex_lock(&lock);
+    time_t now = time(NULL);
+    if (checked_at == 0 || now - checked_at >= NET_CHECK_CACHE_S) {
+        cached_rc = net_health_probe();
+        checked_at = now;
+    }
+    int rc = cached_rc;
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+
+static int net_health_probe(void) {
     static const char *dns_host = NULL;
     if (!dns_host) dns_host = getenv("NET_CHECK_HOST");
     if (!dns_host) dns_host = "8.8.8.8";
@@ -390,7 +412,7 @@ int system_monitor_check_net_health(void) {
     // EINPROGRESS is expected for non-blocking connect
 
     struct pollfd pfd = { .fd = sock, .events = POLLOUT };
-    int ret = poll(&pfd, 1, 2000);
+    int ret = poll(&pfd, 1, 500);
     close(sock);
 
     if (ret > 0 && (pfd.revents & POLLOUT)) {

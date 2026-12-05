@@ -346,6 +346,18 @@ int storage_manager_cleanup()
     if (sb) {
         /* superblock_save() may write to disk -- do this BEFORE raw_storage_cleanup() */
         superblock_save();
+
+        /* Then save the index checkpoint, so that it is newer than the
+         * superblock. Without it the next start finds the checkpoint older
+         * than the last storage update, treats the stop as a power loss and
+         * rebuilds the index by scanning the whole video area (minutes on
+         * a USB stick, without recording). The recorder threads are already
+         * stopped, so the index does not change after this point. */
+        int ck = raw_storage_force_index_checkpoint();
+        if (ck != SUCCESS) {
+            log_warn("Storage manager cleanup: index checkpoint not saved (%d); "
+                     "the index will be rebuilt on the next start", ck);
+        }
     }
 
     /* Close raw_storage (fd/mmap/buffers) */

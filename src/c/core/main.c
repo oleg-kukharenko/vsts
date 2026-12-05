@@ -362,24 +362,41 @@ void* data_processing_loop(void* arg) {
                                  "Critical temperature detected");
         }
 
-        // Periodic superblock and on-disk data sync
-        int sync_rc = raw_storage_periodic_sync();
-        if (sync_rc != SUCCESS && sync_rc != ERROR_STORAGE_NOT_READY) {
-            log_error("raw_storage_periodic_sync() failed: %d", sync_rc);
-        }
-
-        static uint64_t s_last_hb_tick_ms = 0;
-        uint64_t now_ms = get_system_timestamp_ms();
-
-        if (now_ms - s_last_hb_tick_ms >= TIMELINE_HEARTBEAT_CHECK_INTERVAL_MS) {
-            s_last_hb_tick_ms = now_ms;
-            raw_storage_timeline_heartbeat_tick(now_ms);
-        }
+        /* Superblock sync and timeline heartbeat run in storage_sync_loop:
+         * they take the storage lock, which the writer threads hold while
+         * a slow device completes a write. Here they stalled reading the
+         * sensors and GPS for seconds at a time. */
 
         usleep(MAIN_LOOP_SLEEP_US); // CPU optimization
     }
 
     process_pending_signal_actions();
+    return NULL;
+}
+
+// ---------------------------------------------------------------------------
+// Storage sync loop: superblock sync and timeline heartbeat. Separate from
+// data_processing_loop so that waiting for the storage lock never delays
+// reading the sources.
+// ---------------------------------------------------------------------------
+static void* storage_sync_loop(void* arg) {
+    (void)arg;
+    uint64_t last_hb_tick_ms = 0;
+
+    while (daemon_running && !g_stop_requested) {
+        int sync_rc = raw_storage_periodic_sync();
+        if (sync_rc != SUCCESS && sync_rc != ERROR_STORAGE_NOT_READY) {
+            log_error("raw_storage_periodic_sync() failed: %d", sync_rc);
+        }
+
+        uint64_t now_ms = get_system_timestamp_ms();
+        if (now_ms - last_hb_tick_ms >= TIMELINE_HEARTBEAT_CHECK_INTERVAL_MS) {
+            last_hb_tick_ms = now_ms;
+            raw_storage_timeline_heartbeat_tick(now_ms);
+        }
+
+        usleep(MAIN_LOOP_SLEEP_US);
+    }
     return NULL;
 }
 
@@ -783,6 +800,17 @@ int main(int argc, char* argv[]) {
         return ERROR_STORAGE_INIT;
     }
 
+    // Superblock sync and timeline heartbeat
+    pthread_t storage_sync_thread;
+    if (pthread_create(&storage_sync_thread, NULL, storage_sync_loop, NULL) != 0) {
+        log_error("Failed to create storage sync thread");
+        daemon_running = 0;
+        pthread_join(data_thread, NULL);
+        command_server_stop();
+        cleanup_daemon_subsystems();
+        return ERROR_STORAGE_INIT;
+    }
+
     // Camera monitoring/restart thread (RTP + future RTSP clients)
     if (camera_capture_start_monitoring_thread() != ERROR_SUCCESS) {
         log_error("Failed to start camera capture monitoring thread");
@@ -904,6 +932,17 @@ int main(int argc, char* argv[]) {
         int jrc = pthread_timedjoin_np(data_thread, NULL, &ts);
         if (jrc != 0) {
             log_warn("Data thread join timeout/error: %d", jrc);
+        }
+    }
+
+    {
+        /* May wait for one write to finish on a slow device. */
+        struct timespec ts;
+        clock_gettime(CLOCK_REALTIME, &ts);
+        ts.tv_sec += 10;
+        int jrc = pthread_timedjoin_np(storage_sync_thread, NULL, &ts);
+        if (jrc != 0) {
+            log_warn("Storage sync thread join timeout/error: %d", jrc);
         }
     }
 
