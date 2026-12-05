@@ -7765,15 +7765,27 @@ int add_to_camera_index(uint8_t camera_id, const video_chunk_header_t* header)
         uint32_t remove_count = index->capacity / 10;
         if (remove_count == 0) remove_count = 1;
 
-        // During rebuild overflow is expected — do not log as warning
-        // and do not schedule checkpoint (it will happen after rebuild)
+        // During rebuild overflow is expected — do not log it.
+        // Once the index is full, every few minutes of recording evicts the
+        // oldest 10% of a camera's entries: steady state, not an error. Log
+        // it at most once per camera every 10 minutes (it was two WARN
+        // lines per eviction: ~10,000 lines a day with 20 cameras).
         if (!g_index_rebuild_in_progress) {
+            static uint64_t last_log_ms[MAX_CAMERAS];
+            static uint32_t evictions_since_log[MAX_CAMERAS];
+            uint64_t now_ms = get_system_timestamp_ms();
             g_index_overflow_pending = 1;
-            log_warn("INDEX OVERFLOW cam=%u: count=%u capacity=%u -> dropping oldest %u entries "
-                     "(min_ts=%llu max_ts=%llu) -> URGENT CHECKPOINT SCHEDULED",
-                     (unsigned)camera_id, index->count, index->capacity, remove_count,
-                     (unsigned long long)index->min_timestamp,
-                     (unsigned long long)index->max_timestamp);
+            evictions_since_log[camera_id]++;
+            if (last_log_ms[camera_id] == 0 || now_ms - last_log_ms[camera_id] >= 600000ULL) {
+                log_warn("INDEX FULL cam=%u: capacity=%u, dropped the oldest %u entries %u time(s) "
+                         "since the last report; index now starts at ts=%llu "
+                         "(older video is on the disk but not in the index)",
+                         (unsigned)camera_id, index->capacity, remove_count,
+                         evictions_since_log[camera_id],
+                         (unsigned long long)index->entries[remove_count < index->count ? remove_count : 0].start_timestamp);
+                last_log_ms[camera_id] = now_ms;
+                evictions_since_log[camera_id] = 0;
+            }
         }
 
         if (index->count > remove_count)
@@ -7791,13 +7803,6 @@ int add_to_camera_index(uint8_t camera_id, const video_chunk_header_t* header)
                     index->min_timestamp = index->entries[i].start_timestamp;
                 if (index->entries[i].end_timestamp > index->max_timestamp)
                     index->max_timestamp = index->entries[i].end_timestamp;
-            }
-
-            if (!g_index_rebuild_in_progress) {
-                log_warn("INDEX OVERFLOW cam=%u: after eviction count=%u (new min_ts=%llu max_ts=%llu)",
-                         (unsigned)camera_id, index->count,
-                         (unsigned long long)index->min_timestamp,
-                         (unsigned long long)index->max_timestamp);
             }
         }
         else
