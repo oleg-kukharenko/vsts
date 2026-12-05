@@ -1047,6 +1047,14 @@ int data_synchronizer_process_video_range(int cam_start, int cam_end)
             {
                 if (ptr[i]) free(ptr[i]);
             }
+
+            /* One batch per camera per pass (round robin). Draining one
+             * camera's queue before the next was fine while the device kept
+             * up; on a slow one every camera waited for all the others and
+             * its newest video reached the index minutes late, so recent
+             * windows could not be exported. The caller loops while there
+             * is data. */
+            break;
         }
     }
 

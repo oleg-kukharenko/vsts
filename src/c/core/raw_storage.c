@@ -5630,18 +5630,16 @@ int raw_storage_export_to_file_ex2(uint8_t camera_id,
 
     uint64_t total_exported = 0;
 
-    pthread_mutex_lock(&storage_mutex);
-
-    /* Read chunks in disk offset order (sequential I/O).
-     * Yield the mutex every 32 chunks so IPC queries (status, counters)
-     * are not starved during long exports. */
+    /* Read chunks in disk offset order (sequential I/O), without the
+     * storage lock. The writer threads hold it for the whole of a write,
+     * which on a slow device is seconds, and taking it per chunk made a
+     * 20 s export of one camera take minutes. pread() needs no lock; the
+     * risk is the ring writer overwriting a chunk while it is read, so each
+     * chunk is checked against the checksum stored in its index entry and
+     * dropped (shown as no signal) if it does not match. */
+    uint32_t overwritten = 0;
     for (uint32_t ri = 0; ri < chunk_count; ++ri)
     {
-        if (ri > 0 && (ri & 31) == 0) {
-            pthread_mutex_unlock(&storage_mutex);
-            pthread_mutex_lock(&storage_mutex);
-        }
-
         uint32_t i = read_order[ri];
         const video_chunk_header_t *h = &chunks[i];
 
@@ -5655,16 +5653,28 @@ int raw_storage_export_to_file_ex2(uint8_t camera_id,
             continue;
         }
 
-        ssize_t rd = pread(storage_fd, chunk_data[i], h->data_size, (off_t)h->data_offset);
+        int fd = storage_fd;
+        ssize_t rd = fd >= 0 ? pread(fd, chunk_data[i], h->data_size, (off_t)h->data_offset) : -1;
         if (rd != (ssize_t)h->data_size)
         {
             log_error("RAW: pread failed for chunk %u, expected=%u got=%zd", i, h->data_size, rd);
             free(chunk_data[i]);
             chunk_data[i] = NULL;
+            continue;
+        }
+
+        if (h->checksum != 0 && calculate_checksum(chunk_data[i], h->data_size) != h->checksum)
+        {
+            overwritten++;
+            free(chunk_data[i]);
+            chunk_data[i] = NULL;
         }
     }
-
-    pthread_mutex_unlock(&storage_mutex);
+    if (overwritten > 0)
+    {
+        log_warn("RAW: export cam=%u: %u of %u chunks were overwritten while reading "
+                 "(oldest end of the ring); skipped", camera_id, overwritten, chunk_count);
+    }
 
     /* ================================================================
      * NAL boundary validation: skip garbage before start codes,
@@ -6394,6 +6404,35 @@ int raw_storage_write_can_data(const can_data_t *can_data)
 
 // Data reading functions
 
+/* Find the first valid audio chunk header at or after logical position
+ * `from` (sector-aligned) in the audio ring, looking at most `max_sectors`
+ * sectors ahead and not past `limit`. Logical positions start at ring_base. */
+static int audio_find_header(uint64_t area_off, uint64_t area_size, uint64_t ring_base,
+                             uint64_t from, uint64_t limit, uint32_t max_sectors,
+                             audio_chunk_header_t *out, uint64_t *found_at)
+{
+    for (uint32_t n = 0; n < max_sectors; n++)
+    {
+        uint64_t pos = from + (uint64_t)n * STORAGE_SECTOR_SIZE;
+        if (pos >= limit) return 0;
+        uint64_t phys = (ring_base + pos) % area_size;
+        audio_chunk_header_t h;
+        int fd = storage_fd;
+        if (fd < 0 || pread(fd, &h, sizeof(h), (off_t)(area_off + phys)) != sizeof(h)) return 0;
+        if (h.magic != AUDIO_CHUNK_MAGIC) continue;
+        uint32_t saved = h.checksum;
+        h.checksum = 0;
+        uint32_t calc = calculate_checksum((const uint8_t *)&h,
+                                           sizeof(audio_chunk_header_t) - sizeof(uint32_t));
+        h.checksum = saved;
+        if (saved != calc || h.data_size == 0 || h.data_size > (uint32_t)MAX_AUDIO_CHUNK_SIZE) continue;
+        *out = h;
+        *found_at = pos;
+        return 1;
+    }
+    return 0;
+}
+
 int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
                                 uint8_t **audio_data, uint32_t *data_size)
 {
@@ -6435,6 +6474,18 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
              sb->total_audio_chunks, sb->audio_wraparound_count,
              sb->audio_data_written, audio_area_size, scan_limit);
 
+    /* Oldest data starts at the write position once the ring has wrapped. */
+    uint64_t ring_base = (scan_limit == audio_area_size && audio_area_size > 0)
+                         ? (sb->audio_write_position % audio_area_size) : 0;
+
+    /* The rest reads without the storage lock. The writer threads hold it
+     * for the whole of a write (seconds on a USB stick), and taking it every
+     * 64 headers made the scan of the audio area take a minute or more.
+     * pread() needs no lock; chunk headers are verified by their checksum,
+     * and a chunk overwritten while read can only be at the oldest end of
+     * the ring, not in a recent export window. */
+    pthread_mutex_unlock(&storage_mutex);
+
     // ---- PASS 1: collect chunk descriptors ----
     // After circular buffer wraparound, physical order ≠ chronological order.
     // We collect all matching chunk descriptors, sort by timestamp, then read in order.
@@ -6450,25 +6501,54 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
     chunk_desc_t *descs = (chunk_desc_t *)malloc(desc_cap * sizeof(chunk_desc_t));
     if (!descs)
     {
-        pthread_mutex_unlock(&storage_mutex);
         log_error("Failed to allocate chunk descriptor array");
         return ERROR_OUT_OF_MEMORY;
     }
 
-    uint64_t current_offset = 0;
     uint32_t total_pcm_size = 0;
 
-    uint32_t audio_scan_iters = 0;
-    while (current_offset < scan_limit)
+    /* Seek instead of scanning the whole area: the ring is written in time
+     * order from ring_base, so a binary search over the logical position
+     * finds the start of the window in a few dozen reads. Scanning every
+     * header of a 2.8 GB area took about 50 s per request on a USB stick.
+     * If the targeted scan does not cover the window (clock jumps, damaged
+     * area), the full scan below runs as before. */
+    uint64_t scan_from = 0, scan_to = scan_limit;
+    int targeted = 0;
     {
-        /* Yield mutex every 64 iterations so IPC queries are not starved */
-        if ((++audio_scan_iters & 63) == 0) {
-            pthread_mutex_unlock(&storage_mutex);
-            pthread_mutex_lock(&storage_mutex);
+        uint64_t lo = 0, hi = scan_limit;
+        int probes_ok = 1;
+        while (hi - lo > 64 * 1024 && probes_ok)
+        {
+            uint64_t mid = lo + (hi - lo) / 2;
+            mid -= mid % STORAGE_SECTOR_SIZE;
+            audio_chunk_header_t ph;
+            uint64_t found = 0;
+            if (!audio_find_header(audio_base_offset, audio_area_size, ring_base,
+                                   mid, hi, 128, &ph, &found))
+            {
+                probes_ok = 0;
+                break;
+            }
+            if (ph.end_timestamp < start_time) lo = found + STORAGE_SECTOR_SIZE;
+            else hi = mid;
         }
+        if (probes_ok)
+        {
+            scan_from = lo > 64 * 1024 ? lo - 64 * 1024 : 0;
+            scan_from -= scan_from % STORAGE_SECTOR_SIZE;
+            targeted = 1;
+        }
+    }
 
+full_scan:;
+    uint64_t current_offset = scan_from;   /* logical position in the ring */
+
+    while (current_offset < scan_to)
+    {
         audio_chunk_header_t header;
-        uint64_t header_offset = audio_base_offset + current_offset;
+        uint64_t phys_offset = (ring_base + current_offset) % audio_area_size;
+        uint64_t header_offset = audio_base_offset + phys_offset;
 
         if (pread(storage_fd, &header, sizeof(header), header_offset) != sizeof(header))
             break;
@@ -6497,6 +6577,9 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
             continue;
         }
 
+        if (targeted && header.start_timestamp > end_time + 1000)
+            break;   /* past the window */
+
         // Time range match
         bool time_match = (header.end_timestamp >= start_time) &&
                           (header.start_timestamp <= end_time);
@@ -6506,10 +6589,10 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
             {
                 desc_cap *= 2;
                 chunk_desc_t *tmp = (chunk_desc_t *)realloc(descs, desc_cap * sizeof(chunk_desc_t));
-                if (!tmp) { free(descs); pthread_mutex_unlock(&storage_mutex); return ERROR_OUT_OF_MEMORY; }
+                if (!tmp) { free(descs); return ERROR_OUT_OF_MEMORY; }
                 descs = tmp;
             }
-            descs[desc_count].disk_offset = current_offset;
+            descs[desc_count].disk_offset = phys_offset;
             descs[desc_count].start_ts    = header.start_timestamp;
             descs[desc_count].end_ts      = header.end_timestamp;
             descs[desc_count].data_size   = header.data_size;
@@ -6522,12 +6605,29 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
         current_offset += chunk_total_size;
     }
 
+    if (targeted)
+    {
+        uint64_t first_start = UINT64_MAX;
+        for (uint32_t d = 0; d < desc_count; d++)
+            if (descs[d].start_ts < first_start) first_start = descs[d].start_ts;
+        if (desc_count == 0 || first_start > start_time + 1000)
+        {
+            log_warn("Audio seek did not cover [%lu, %lu] (%u chunks); scanning the whole area",
+                     start_time, end_time, desc_count);
+            targeted = 0;
+            desc_count = 0;
+            total_pcm_size = 0;
+            scan_from = 0;
+            scan_to = scan_limit;
+            goto full_scan;
+        }
+    }
+
     log_info("Audio scan: %u matching chunks, %u bytes PCM", desc_count, total_pcm_size);
 
     if (desc_count == 0)
     {
         free(descs);
-        pthread_mutex_unlock(&storage_mutex);
         *audio_data = NULL;
         *data_size = 0;
         return SUCCESS;
@@ -6564,7 +6664,6 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
     trim_info_t *trims = (trim_info_t *)malloc(desc_count * sizeof(trim_info_t));
     if (!trims) {
         free(descs);
-        pthread_mutex_unlock(&storage_mutex);
         return ERROR_OUT_OF_MEMORY;
     }
 
@@ -6652,7 +6751,6 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
     {
         free(trims);
         free(descs);
-        pthread_mutex_unlock(&storage_mutex);
         log_error("Failed to allocate %lu bytes for audio output", output_size);
         return ERROR_OUT_OF_MEMORY;
     }
@@ -6664,11 +6762,6 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
 
     for (uint32_t i = 0; i < desc_count; i++)
     {
-        /* Yield mutex every 32 chunks so IPC queries are not starved */
-        if (i > 0 && (i & 31) == 0) {
-            pthread_mutex_unlock(&storage_mutex);
-            pthread_mutex_lock(&storage_mutex);
-        }
 
         uint32_t skip_bytes = trims[i].skip_bytes;
         uint32_t use_bytes  = trims[i].use_bytes;
@@ -6755,7 +6848,6 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
 
     *data_size = out_offset;
 
-    pthread_mutex_unlock(&storage_mutex);
 
     // Diagnostic: check if PCM data has non-zero content
     {
