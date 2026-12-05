@@ -697,20 +697,29 @@ static int index_ckpt_load_best(void)
         return ERROR_FILE_NOT_FOUND;
     }
 
-    // Select checkpoint with the highest seq
+    /* Select the most recently saved checkpoint (ties: highest seq). The
+     * sequence number alone is not enough: formatting the device leaves the
+     * old checkpoints in their slots and the new ones start again from 1, so
+     * the highest seq was a checkpoint from before the format; it was always
+     * stale and every start rebuilt the index. New checkpoints continue
+     * after the highest seq found, so a save never lands in the slot of the
+     * newest one. */
     int best = -1;
-    uint64_t best_seq = 0;
+    uint64_t max_seq = 0;
     for (int i = 0; i < 3; i++) {
-        if (ok[i] && (best < 0 || hdrs[i].seq > best_seq)) {
+        if (!ok[i]) continue;
+        if (hdrs[i].seq > max_seq) max_seq = hdrs[i].seq;
+        if (best < 0 || hdrs[i].saved_ms > hdrs[best].saved_ms ||
+            (hdrs[i].saved_ms == hdrs[best].saved_ms && hdrs[i].seq > hdrs[best].seq)) {
             best = i;
-            best_seq = hdrs[i].seq;
         }
     }
+    g_index_ckpt_seq = max_seq;
 
     int rc = SUCCESS;
     /* A checkpoint older than the last superblock update misses chunks
-     * written after it (checkpoints are taken at startup, before exports and
-     * at clean shutdown only). That happens after a power loss or a kill:
+     * written after it (checkpoints are taken after an index rebuild and at
+     * a clean stop only). That happens after a power loss or a kill:
      * rebuild from disk instead of serving an index with holes. */
     superblock_t *sbk = superblock_get();
     if (best >= 0 && sbk && sbk->last_modified > hdrs[best].saved_ms + 5000ULL) {
@@ -724,7 +733,6 @@ static int index_ckpt_load_best(void)
     if (best >= 0) {
         rc = ckpt_apply_payload(payloads[best], hdrs[best].payload_bytes);
         if (rc == SUCCESS) {
-            g_index_ckpt_seq = hdrs[best].seq;
             const char *names[] = {"A", "B", "C"};
             log_info("INDEX-CKPT: loaded %s seq=%llu bytes=%u (valid: A=%d B=%d C=%d)",
                      names[best],
