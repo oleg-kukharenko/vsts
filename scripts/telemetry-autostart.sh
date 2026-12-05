@@ -32,6 +32,19 @@ echo "  Stopping old processes..."
 killall -q mqtt_export_service emitter_video_gui telemetry_poc drm_manager 2>/dev/null || true
 pkill -9 -f 'build/emitter_telemetry' 2>/dev/null || true
 sleep 1
+# The daemon saves its index and superblock on SIGTERM and can then take
+# a minute to close 20 camera streams. Removing its lock file and starting
+# a second daemon meanwhile put two writers on the same storage device, so
+# wait for it to exit; after 90 s kill it (the index is saved by then).
+for _ in $(seq 1 90); do
+    pidof telemetry_poc >/dev/null || break
+    sleep 1
+done
+if pidof telemetry_poc >/dev/null; then
+    echo "  telemetry_poc did not exit in 90 s, killing it"
+    killall -9 -q telemetry_poc 2>/dev/null || true
+    sleep 1
+fi
 # Clean up stale sockets, lock files, and root-owned temp files
 rm -f /tmp/telemetry_daemon.sock /tmp/drm.sock /tmp/telemetry_poc.lock \
       /tmp/telemetry_gps.fifo /tmp/telemetry_sensors.json /tmp/telemetry_rssi.json \

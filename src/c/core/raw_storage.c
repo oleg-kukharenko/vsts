@@ -6449,12 +6449,24 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
         return ERROR_INVALID_PARAMETER;
     }
 
-    pthread_mutex_lock(&storage_mutex);
-
+    /* Snapshot the ring position without the storage lock. The writer
+     * threads hold the lock for whole batch writes; on a card that is
+     * already being overwritten an export waited up to 30 s for it here.
+     * The fields are read atomically; the scan below verifies every chunk
+     * header by its checksum, so a position a moment old is harmless. */
     superblock_t *sb = superblock_get();
-    if (!sb || (sb->audio_write_position == 0 && sb->total_audio_chunks == 0))
+    if (!sb)
     {
-        pthread_mutex_unlock(&storage_mutex);
+        *audio_data = NULL;
+        *data_size = 0;
+        return SUCCESS;
+    }
+    const uint64_t a_write_pos = __atomic_load_n(&sb->audio_write_position, __ATOMIC_ACQUIRE);
+    const uint64_t a_chunks    = __atomic_load_n(&sb->total_audio_chunks, __ATOMIC_ACQUIRE);
+    const uint64_t a_wraps     = __atomic_load_n(&sb->audio_wraparound_count, __ATOMIC_ACQUIRE);
+    const uint64_t a_written   = __atomic_load_n(&sb->audio_data_written, __ATOMIC_ACQUIRE);
+    if (a_write_pos == 0 && a_chunks == 0)
+    {
         *audio_data = NULL;
         *data_size = 0;
         log_info("No audio data available (total_audio_chunks=0, write_pos=0)");
@@ -6465,34 +6477,31 @@ int raw_storage_read_audio_data(uint64_t start_time, uint64_t end_time,
     uint64_t audio_area_size = (uint64_t)AUDIO_SIZE_SECTORS * (uint64_t)STORAGE_SECTOR_SIZE;
 
     // Circular buffer: scan full area ONLY after wraparound.
-    // Before wraparound, data beyond audio_write_position is uninitialized garbage —
-    // scanning it wastes thousands of pread() calls and blocks storage_mutex for seconds.
-    // Detect wraparound via audio_wraparound_count (incremented in both write paths)
-    // with fallback to audio_data_written > audio_area_size.
+    // Before wraparound, data beyond audio_write_position is uninitialized garbage.
+    // Detect wraparound via audio_wraparound_count with fallback to
+    // audio_data_written > audio_area_size (the count can stay 0: a chunk
+    // that ends exactly at the area end resets the position uncounted).
     uint64_t scan_limit;
-    if (sb->audio_wraparound_count > 0 || sb->audio_data_written > audio_area_size) {
+    if (a_wraps > 0 || a_written > audio_area_size) {
         scan_limit = audio_area_size;  // Full area has valid data after wraparound
     } else {
-        scan_limit = sb->audio_write_position;  // Only written portion, rest is garbage
+        scan_limit = a_write_pos;      // Only written portion, rest is garbage
     }
 
     log_info("Reading audio data: time range [%lu, %lu], write_pos=%lu, total_chunks=%lu, "
              "wraparound=%lu, data_written=%lu, area_size=%lu, scan_limit=%lu",
-             start_time, end_time, sb->audio_write_position,
-             sb->total_audio_chunks, sb->audio_wraparound_count,
-             sb->audio_data_written, audio_area_size, scan_limit);
+             start_time, end_time, (unsigned long)a_write_pos,
+             (unsigned long)a_chunks, (unsigned long)a_wraps,
+             (unsigned long)a_written, audio_area_size, scan_limit);
 
     /* Oldest data starts at the write position once the ring has wrapped. */
     uint64_t ring_base = (scan_limit == audio_area_size && audio_area_size > 0)
-                         ? (sb->audio_write_position % audio_area_size) : 0;
+                         ? (a_write_pos % audio_area_size) : 0;
 
-    /* The rest reads without the storage lock. The writer threads hold it
-     * for the whole of a write (seconds on a USB stick), and taking it every
-     * 64 headers made the scan of the audio area take a minute or more.
-     * pread() needs no lock; chunk headers are verified by their checksum,
-     * and a chunk overwritten while read can only be at the oldest end of
-     * the ring, not in a recent export window. */
-    pthread_mutex_unlock(&storage_mutex);
+    /* The rest reads without the storage lock too: pread() needs none, chunk
+     * headers are verified by their checksum, and a chunk overwritten while
+     * read can only be at the oldest end of the ring, not in a recent export
+     * window. */
 
     // ---- PASS 1: collect chunk descriptors ----
     // After circular buffer wraparound, physical order ≠ chronological order.
@@ -6889,124 +6898,103 @@ int raw_storage_list_audio_chunks(uint64_t start_time, uint64_t end_time,
     }
 
     *out_chunks = NULL;
-    *out_count  = 0;
+    *out_count = 0;
 
-    pthread_mutex_lock(&storage_mutex);
-
+    /* Same approach as raw_storage_read_audio_data(): no storage lock (it
+     * held the lock through two scans of every audio header, which on a
+     * wrapped 885 MB area took over a minute per export part and stalled
+     * the video writers), and a binary search to the window instead of
+     * a full scan. The result is in time order. */
     superblock_t *sb = superblock_get();
-    if (!sb || (sb->audio_write_position == 0 && sb->total_audio_chunks == 0)) {
-        pthread_mutex_unlock(&storage_mutex);
-        return SUCCESS;
-    }
+    if (!sb) return SUCCESS;
+    const uint64_t a_write_pos = __atomic_load_n(&sb->audio_write_position, __ATOMIC_ACQUIRE);
+    const uint64_t a_chunks    = __atomic_load_n(&sb->total_audio_chunks, __ATOMIC_ACQUIRE);
+    const uint64_t a_wraps     = __atomic_load_n(&sb->audio_wraparound_count, __ATOMIC_ACQUIRE);
+    const uint64_t a_written   = __atomic_load_n(&sb->audio_data_written, __ATOMIC_ACQUIRE);
+    if (a_write_pos == 0 && a_chunks == 0) return SUCCESS;
 
     uint64_t audio_base_offset = (uint64_t)AUDIO_OFFSET * (uint64_t)STORAGE_SECTOR_SIZE;
     uint64_t audio_area_size   = (uint64_t)AUDIO_SIZE_SECTORS * (uint64_t)STORAGE_SECTOR_SIZE;
+    if (audio_area_size == 0) return SUCCESS;
 
-    uint64_t scan_limit;
-    if (sb->audio_wraparound_count > 0 || sb->audio_data_written > audio_area_size) {
-        scan_limit = audio_area_size;
-    } else {
-        scan_limit = sb->audio_write_position;
+    uint64_t scan_limit = (a_wraps > 0 || a_written > audio_area_size) ? audio_area_size : a_write_pos;
+    uint64_t ring_base  = (scan_limit == audio_area_size) ? (a_write_pos % audio_area_size) : 0;
+
+    uint64_t scan_from = 0;
+    int targeted = 0;
+    {
+        uint64_t lo = 0, hi = scan_limit;
+        int probes_ok = 1;
+        while (hi - lo > 64 * 1024 && probes_ok) {
+            uint64_t mid = lo + (hi - lo) / 2;
+            mid -= mid % STORAGE_SECTOR_SIZE;
+            audio_chunk_header_t ph;
+            uint64_t found = 0;
+            if (!audio_find_header(audio_base_offset, audio_area_size, ring_base,
+                                   mid, hi, 128, &ph, &found)) {
+                probes_ok = 0;
+                break;
+            }
+            if (ph.end_timestamp < start_time) lo = found + STORAGE_SECTOR_SIZE;
+            else hi = mid;
+        }
+        if (probes_ok) {
+            scan_from = lo > 64 * 1024 ? lo - 64 * 1024 : 0;
+            scan_from -= scan_from % STORAGE_SECTOR_SIZE;
+            targeted = 1;
+        }
     }
 
-    uint64_t current_offset = 0;
+    size_t cap = 256, idx = 0;
+    audio_chunk_header_t *arr = (audio_chunk_header_t *)malloc(cap * sizeof(*arr));
+    if (!arr) return ERROR_OUT_OF_MEMORY;
 
-    // 1) Count how many chunks fall within the time range
-    size_t match_count = 0;
-    while (current_offset < scan_limit) {
-        audio_chunk_header_t header;
-        uint64_t header_offset = audio_base_offset + current_offset;
-
-        if (pread(storage_fd, &header, sizeof(header), header_offset) != sizeof(header)) {
-            break;
+    for (;;) {
+        idx = 0;
+        uint64_t pos = scan_from;
+        while (pos < scan_limit) {
+            audio_chunk_header_t h;
+            uint64_t phys = (ring_base + pos) % audio_area_size;
+            if (pread(storage_fd, &h, sizeof(h), (off_t)(audio_base_offset + phys)) != (ssize_t)sizeof(h))
+                break;
+            if (h.magic != AUDIO_CHUNK_MAGIC) { pos += STORAGE_SECTOR_SIZE; continue; }
+            uint32_t saved = h.checksum;
+            h.checksum = 0;
+            uint32_t calc = calculate_checksum((const uint8_t *)&h,
+                                               sizeof(audio_chunk_header_t) - sizeof(uint32_t));
+            h.checksum = saved;
+            if (saved != calc || h.data_size == 0 || h.data_size > MAX_AUDIO_CHUNK_SIZE) {
+                pos += STORAGE_SECTOR_SIZE;
+                continue;
+            }
+            if (targeted && h.start_timestamp > end_time + 1000)
+                break;   /* past the window */
+            if (h.end_timestamp >= start_time && h.start_timestamp <= end_time) {
+                if (idx == cap) {
+                    cap *= 2;
+                    audio_chunk_header_t *tmp = (audio_chunk_header_t *)realloc(arr, cap * sizeof(*arr));
+                    if (!tmp) { free(arr); return ERROR_OUT_OF_MEMORY; }
+                    arr = tmp;
+                }
+                arr[idx++] = h;
+            }
+            uint64_t step = ALIGN_TO(sizeof(audio_chunk_header_t) + h.data_size, STORAGE_SECTOR_SIZE);
+            if (step == 0) break;
+            pos += step;
         }
 
-        if (header.magic != AUDIO_CHUNK_MAGIC) {
-            current_offset += STORAGE_SECTOR_SIZE;
-            continue;
-        }
-
-        uint32_t saved_checksum = header.checksum;
-        header.checksum = 0;
-        uint32_t calc = calculate_checksum((const uint8_t *)&header,
-                                           sizeof(audio_chunk_header_t) - sizeof(uint32_t));
-        header.checksum = saved_checksum;
-        if (saved_checksum != calc) {
-            current_offset += STORAGE_SECTOR_SIZE;
-            continue;
-        }
-
-        if (header.data_size == 0 || header.data_size > MAX_AUDIO_CHUNK_SIZE) {
-            current_offset += STORAGE_SECTOR_SIZE;
-            continue;
-        }
-
-        if (header.end_timestamp >= start_time && header.start_timestamp <= end_time) {
-            match_count++;
-        }
-
-        uint64_t chunk_total_size = ALIGN_TO(sizeof(audio_chunk_header_t) + header.data_size,
-                                             STORAGE_SECTOR_SIZE);
-        if (chunk_total_size == 0) break;
-        current_offset += chunk_total_size;
+        if (!targeted) break;
+        uint64_t first_start = UINT64_MAX;
+        for (size_t i = 0; i < idx; i++)
+            if (arr[i].start_timestamp < first_start) first_start = arr[i].start_timestamp;
+        if (idx > 0 && first_start <= start_time + 1000) break;
+        log_warn("Audio chunk list: seek did not cover [%lu, %lu] (%zu chunks); scanning the whole area",
+                 (unsigned long)start_time, (unsigned long)end_time, idx);
+        targeted = 0;
+        scan_from = 0;
     }
 
-    if (match_count == 0) {
-        pthread_mutex_unlock(&storage_mutex);
-        return SUCCESS;
-    }
-
-    // 2) Allocate array and collect headers of matching chunks
-    audio_chunk_header_t *arr = (audio_chunk_header_t*)calloc(match_count, sizeof(audio_chunk_header_t));
-    if (!arr) {
-        pthread_mutex_unlock(&storage_mutex);
-        return ERROR_OUT_OF_MEMORY;
-    }
-
-    current_offset = 0;
-    size_t idx = 0;
-
-    while (current_offset < scan_limit && idx < match_count) {
-        audio_chunk_header_t header;
-        uint64_t header_offset = audio_base_offset + current_offset;
-
-        if (pread(storage_fd, &header, sizeof(header), header_offset) != sizeof(header)) {
-            break;
-        }
-
-        if (header.magic != AUDIO_CHUNK_MAGIC) {
-            current_offset += STORAGE_SECTOR_SIZE;
-            continue;
-        }
-
-        uint32_t saved_checksum = header.checksum;
-        header.checksum = 0;
-        uint32_t calc = calculate_checksum((const uint8_t *)&header,
-                                           sizeof(audio_chunk_header_t) - sizeof(uint32_t));
-        header.checksum = saved_checksum;
-        if (saved_checksum != calc) {
-            current_offset += STORAGE_SECTOR_SIZE;
-            continue;
-        }
-
-        if (header.data_size == 0 || header.data_size > MAX_AUDIO_CHUNK_SIZE) {
-            current_offset += STORAGE_SECTOR_SIZE;
-            continue;
-        }
-
-        if (header.end_timestamp >= start_time && header.start_timestamp <= end_time) {
-            arr[idx++] = header;
-        }
-
-        uint64_t chunk_total_size = ALIGN_TO(sizeof(audio_chunk_header_t) + header.data_size,
-                                             STORAGE_SECTOR_SIZE);
-        if (chunk_total_size == 0) break;
-        current_offset += chunk_total_size;
-    }
-
-    pthread_mutex_unlock(&storage_mutex);
-
-    // in case some were not read — trim logically
+    if (idx == 0) { free(arr); return SUCCESS; }
     *out_chunks = arr;
     *out_count  = idx;
     return SUCCESS;
@@ -7072,12 +7060,13 @@ int raw_storage_read_gps_data(uint64_t start_time, uint64_t end_time,
         return ERROR_INVALID_PARAMETER;
     }
 
-    pthread_mutex_lock(&storage_mutex);
-
+    /* No storage lock: the writer threads hold it for whole batch writes,
+     * and holding it here for the disk read stalled video writes (and the
+     * export waited for it). The ring position is read atomically; records
+     * are only appended at write_index, behind which the window is read. */
     superblock_t *sb = superblock_get();
-    if (!sb || sb->total_gps_records == 0)
+    if (!sb || __atomic_load_n(&sb->total_gps_records, __ATOMIC_ACQUIRE) == 0)
     {
-        pthread_mutex_unlock(&storage_mutex);
         *gps_data = NULL;
         *record_count = 0;
         return SUCCESS;
@@ -7094,10 +7083,9 @@ int raw_storage_read_gps_data(uint64_t start_time, uint64_t end_time,
 
     uint32_t buf_count = 0;
     gps_data_t *buf = ring_read_window(storage_fd, area_offset, sizeof(gps_data_t),
-                                        MAX_GPS_RECORDS, sb->gps_write_index,
-                                        sb->gps_wraparound_count > 0, estimated,
+                                        MAX_GPS_RECORDS, __atomic_load_n(&sb->gps_write_index, __ATOMIC_ACQUIRE),
+                                        __atomic_load_n(&sb->gps_wraparound_count, __ATOMIC_ACQUIRE) > 0, estimated,
                                         &buf_count);
-    pthread_mutex_unlock(&storage_mutex);
 
     if (!buf || buf_count == 0)
     {
@@ -7140,12 +7128,13 @@ int raw_storage_read_sensors_data(uint64_t start_time, uint64_t end_time,
         return ERROR_INVALID_PARAMETER;
     }
 
-    pthread_mutex_lock(&storage_mutex);
-
+    /* No storage lock: the writer threads hold it for whole batch writes,
+     * and holding it here for the disk read stalled video writes (and the
+     * export waited for it). The ring position is read atomically; records
+     * are only appended at write_index, behind which the window is read. */
     superblock_t *sb = superblock_get();
-    if (!sb || sb->total_sensors_records == 0)
+    if (!sb || __atomic_load_n(&sb->total_sensors_records, __ATOMIC_ACQUIRE) == 0)
     {
-        pthread_mutex_unlock(&storage_mutex);
         *sensors_data = NULL;
         *record_count = 0;
         return SUCCESS;
@@ -7161,10 +7150,9 @@ int raw_storage_read_sensors_data(uint64_t start_time, uint64_t end_time,
 
     uint32_t buf_count = 0;
     sensors_data_t *buf = ring_read_window(storage_fd, area_offset, sizeof(sensors_data_t),
-                                            MAX_SENSORS_RECORDS, sb->sensors_write_index,
-                                            sb->sensors_wraparound_count > 0, estimated,
+                                            MAX_SENSORS_RECORDS, __atomic_load_n(&sb->sensors_write_index, __ATOMIC_ACQUIRE),
+                                            __atomic_load_n(&sb->sensors_wraparound_count, __ATOMIC_ACQUIRE) > 0, estimated,
                                             &buf_count);
-    pthread_mutex_unlock(&storage_mutex);
 
     if (!buf || buf_count == 0)
     {
@@ -7216,12 +7204,13 @@ int raw_storage_read_can_data(uint64_t start_time, uint64_t end_time,
         return ERROR_INVALID_PARAMETER;
     }
 
-    pthread_mutex_lock(&storage_mutex);
-
+    /* No storage lock: the writer threads hold it for whole batch writes,
+     * and holding it here for the disk read stalled video writes (and the
+     * export waited for it). The ring position is read atomically; records
+     * are only appended at write_index, behind which the window is read. */
     superblock_t *sb = superblock_get();
-    if (!sb || sb->total_can_records == 0)
+    if (!sb || __atomic_load_n(&sb->total_can_records, __ATOMIC_ACQUIRE) == 0)
     {
-        pthread_mutex_unlock(&storage_mutex);
         *can_data = NULL;
         *record_count = 0;
         return SUCCESS;
@@ -7237,10 +7226,9 @@ int raw_storage_read_can_data(uint64_t start_time, uint64_t end_time,
 
     uint32_t buf_count = 0;
     can_data_t *buf = ring_read_window(storage_fd, area_offset, sizeof(can_data_t),
-                                        MAX_CAN_RECORDS, sb->can_write_index,
-                                        sb->can_wraparound_count > 0, estimated,
+                                        MAX_CAN_RECORDS, __atomic_load_n(&sb->can_write_index, __ATOMIC_ACQUIRE),
+                                        __atomic_load_n(&sb->can_wraparound_count, __ATOMIC_ACQUIRE) > 0, estimated,
                                         &buf_count);
-    pthread_mutex_unlock(&storage_mutex);
 
     if (!buf || buf_count == 0)
     {
