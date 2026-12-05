@@ -140,8 +140,12 @@ memory and adds every chunk as it is written, so new data can be exported at
 once. Copies of the whole index are saved to the three index slots:
 
 - after an index rebuild at start-up,
-- before every export (`video_export` asks for it),
-- at a clean shutdown.
+- at a clean shutdown (after the last superblock write, so that the next
+  start loads it).
+
+Exports read the in-memory index and do not save a checkpoint: with a large
+device the index is hundreds of megabytes, and a USB stick writes it in
+minutes.
 
 Each checkpoint has a 32-byte header (`'IXCP'`, version 1, sequence number,
 time saved, payload size, djb2 checksum of the payload). The slot is

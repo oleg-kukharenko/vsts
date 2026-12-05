@@ -395,6 +395,8 @@ static void* storage_sync_loop(void* arg) {
             raw_storage_timeline_heartbeat_tick(now_ms);
         }
 
+        raw_storage_health_check_refresh();
+
         usleep(MAIN_LOOP_SLEEP_US);
     }
     return NULL;

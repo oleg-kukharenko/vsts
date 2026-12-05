@@ -71,10 +71,10 @@ if TL_CONFIG="$DEMO_DIR/system.yaml" ./build/video_export tl-mjpeg --cam 0 \
     else fail "export duration ${dur:-unknown} s (expected about 20)"; fi
 else fail "export failed: $(tail -3 "$DEMO_DIR/test_export.log")"; fi
 
-# 6. Power loss: the export above saved an index checkpoint. Record 40 s
-#    more, kill the daemon without a clean shutdown, restart it and export a
-#    window recorded after that checkpoint. The index must be rebuilt from
-#    disk; the stale checkpoint does not contain these chunks.
+# 6. Power loss: record 40 s more, kill the daemon without a clean shutdown,
+#    restart it and export a window recorded after the last index checkpoint
+#    (the one saved at start). The index must be rebuilt from disk; the stale
+#    checkpoint does not contain these chunks.
 sleep 40
 end_ms=$(( $(date +%s%3N) - 8000 )); start_ms=$(( end_ms - 20000 ))
 sleep 3

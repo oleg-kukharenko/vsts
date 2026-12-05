@@ -92,7 +92,8 @@ int raw_storage_force_index_checkpoint(void);   // Force checkpoint save
 void raw_storage_print_index_stats(void);       // Index state diagnostics
 
 // Storage health check
-int raw_storage_health_check();
+int raw_storage_health_check();            // last result of the periodic check
+void raw_storage_health_check_refresh(void); // runs the check every 30 s (storage sync thread)
 
 // Storage recovery after failure
 int raw_storage_recover();

@@ -3993,7 +3993,46 @@ int raw_storage_get_data_counters(data_counters_t *counters)
     return SUCCESS;
 }
 
+/* The full check syncs the device and reads a few chunk headers under the
+ * storage lock. The status and health requests used to run it each time
+ * and waited for the writers; now the storage sync thread runs it every
+ * HEALTH_REFRESH_MS (raw_storage_health_check_refresh) and the requests get
+ * the last result. */
+#define HEALTH_REFRESH_MS 30000ULL
+#define HEALTH_RESULT_MAX_AGE_MS 120000ULL
+static int raw_storage_health_check_now(void);
+static pthread_mutex_t g_health_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_health_rc = SUCCESS;
+static uint64_t g_health_ms = 0;
+
+void raw_storage_health_check_refresh(void)
+{
+    uint64_t now_ms = get_system_timestamp_ms();
+    pthread_mutex_lock(&g_health_lock);
+    int due = g_health_ms == 0 || now_ms - g_health_ms >= HEALTH_REFRESH_MS;
+    pthread_mutex_unlock(&g_health_lock);
+    if (!due || !storage_initialized) return;
+
+    int rc = raw_storage_health_check_now();
+    pthread_mutex_lock(&g_health_lock);
+    g_health_rc = rc;
+    g_health_ms = get_system_timestamp_ms();
+    pthread_mutex_unlock(&g_health_lock);
+}
+
 int raw_storage_health_check(void)
+{
+    uint64_t now_ms = get_system_timestamp_ms();
+    pthread_mutex_lock(&g_health_lock);
+    int have = g_health_ms != 0 && now_ms - g_health_ms < HEALTH_RESULT_MAX_AGE_MS;
+    int rc = g_health_rc;
+    pthread_mutex_unlock(&g_health_lock);
+    if (have) return rc;
+    /* No recent result (startup, or the sync thread is stuck): run it here. */
+    return raw_storage_health_check_now();
+}
+
+static int raw_storage_health_check_now(void)
 {
     if (!storage_initialized)
     {

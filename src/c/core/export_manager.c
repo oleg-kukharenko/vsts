@@ -903,10 +903,12 @@ int export_manager_create_video_with_audio(const export_request_t* request) {
     update_progress(10, "Export files opened");
 
     // ---------------- PER-CAMERA VIDEO EXPORT (FROM STORAGE) ----------------
-    // Force index checkpoint to ensure recently-written data is searchable.
-    // Without this, data written in the last index_checkpoint_interval (default 2 min)
-    // may not be indexed yet, causing ERROR_FILE_NOT_FOUND (rc=65528).
-    raw_storage_force_index_checkpoint();
+    // No index checkpoint here: the in-memory index is updated on every
+    // chunk write (add_to_camera_index), and searches use it directly. The
+    // checkpoint only serves the next start and is saved on a clean stop.
+    // Saving it here wrote the whole index (hundreds of MB with a large
+    // device) once per export request, and an export makes one request per
+    // chunk; on a USB stick that stalled the export for minutes.
 
     log_info("Exporting video from raw storage using indices");
 

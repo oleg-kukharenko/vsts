@@ -26,7 +26,9 @@ What is tested, how, and what is not.
 5. an export of 20 s of camera 1 produces an MKV of at least 15 s;
 6. after `kill -9` of the daemon and a restart, the same 20 s export again
    without "NO SIGNAL" frames (the index is rebuilt instead of loaded from
-   the stale start-up checkpoint).
+   the stale start-up checkpoint);
+7. after a clean stop (`SIGTERM`) and a restart, the index loads from its
+   checkpoint instead of being rebuilt.
 
 It needs what the demo needs, including `sudo` for `vcan0` and `setcap`. In a
 container: `docker run --rm --privileged --init vsts-demo ./scripts/test_integration.sh`.
