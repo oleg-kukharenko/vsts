@@ -3216,10 +3216,10 @@ int raw_storage_write_audio_chunk_batch(const audio_chunk_item_t *items, int cou
         size_t total_write_size = sizeof(audio_chunk_header_t) + (size_t)size;
         total_write_size = ALIGN_TO(total_write_size, STORAGE_SECTOR_SIZE);
 
-        if (sb->audio_write_position >= audio_area_size)
-            sb->audio_write_position = 0;
-
-        if (sb->audio_write_position + total_write_size > audio_area_size)
+        /* A chunk that ended exactly at the area end leaves the position
+           equal to the area size: that is a wrap too, count it. */
+        if (sb->audio_write_position >= audio_area_size ||
+            sb->audio_write_position + total_write_size > audio_area_size)
         {
             sb->audio_write_position = 0;
             sb->audio_wraparound_count++;
