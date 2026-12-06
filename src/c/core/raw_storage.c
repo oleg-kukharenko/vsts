@@ -3163,6 +3163,38 @@ static void storage_prefill_pages(uint64_t start, uint64_t end)
     }
 }
 
+/* Video index purge ahead of the write front. purge_index_entries_by_offset
+   walks the index of every camera (20 x ~190,000 entries on the stand);
+   once per batch it took ~90% of the daemon's CPU, under storage_mutex.
+   Instead, purge VIDEO_PURGE_AHEAD bytes ahead of the write front at once
+   and skip the purge while batches stay inside that range: one walk per
+   ~8 MB of video. The index loses the oldest ~8 MB a few seconds before
+   they are overwritten. [g_video_purged_lo, g_video_purged_hi) is the
+   range purged and not yet written past (absolute offsets), storage_mutex. */
+#define VIDEO_PURGE_AHEAD (8ULL * 1024 * 1024)
+static uint64_t g_video_purged_lo = 0, g_video_purged_hi = 0;
+
+static void video_purge_ahead_reset(void)
+{
+    g_video_purged_lo = g_video_purged_hi = 0;
+}
+
+static void video_purge_ahead(uint64_t start, uint64_t end, uint64_t area_end)
+{
+    if (start >= g_video_purged_lo && end <= g_video_purged_hi) {
+        g_video_purged_lo = start;   /* entries added behind the front stay */
+        return;
+    }
+    uint64_t hi = end + VIDEO_PURGE_AHEAD;
+    if (hi > area_end)
+        hi = area_end;
+    if (hi < end)
+        hi = end;
+    purge_index_entries_by_offset(-1, start, hi);
+    g_video_purged_lo = start;
+    g_video_purged_hi = hi;
+}
+
 /* Audio: end of the pages already zeroed ahead of the write front
    (absolute device offset); 0 = none. storage_mutex. */
 static uint64_t g_audio_prefill_end = 0;
@@ -3391,6 +3423,7 @@ int raw_storage_write_video_chunk_batch(uint8_t camera_id,
                 uint64_t second_part = total_batch_size - first_part;
                 purge_index_entries_by_offset(camera_id, write_start, video_base_offset + video_area_size);
                 purge_index_entries_by_offset(camera_id, video_base_offset, video_base_offset + second_part);
+                video_purge_ahead_reset();
             } else {
                 /* Zero the whole pages of the batch range first, up to
                    the end of its last page (see STORAGE_PREFILL_PAGE).
@@ -3402,7 +3435,8 @@ int raw_storage_write_video_chunk_batch(uint8_t camera_id,
                 uint64_t fill_end = (write_end + STORAGE_PREFILL_PAGE - 1) & ~(uint64_t)(STORAGE_PREFILL_PAGE - 1);
                 if (fill_end > video_base_offset + video_area_size)
                     fill_end = write_end;
-                purge_index_entries_by_offset(camera_id, write_start, fill_end > write_end ? fill_end : write_end);
+                video_purge_ahead(write_start, fill_end > write_end ? fill_end : write_end,
+                                  video_base_offset + video_area_size);
                 if (fill_end > fill_start)
                     storage_prefill_pages(fill_start, fill_end);
             }
@@ -7619,6 +7653,8 @@ int rebuild_camera_indexes(void)
 
 	// Clear rebuild flag
 	g_index_rebuild_in_progress = 0;
+	/* The rebuild may have indexed chunks ahead of the write front again. */
+	video_purge_ahead_reset();
 
 	log_info("Camera indexes rebuilt: %u total entries (overflow during rebuild is normal for ring buffer)",
 	         total_rebuilt);
