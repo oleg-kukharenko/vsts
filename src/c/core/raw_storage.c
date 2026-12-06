@@ -3139,6 +3139,56 @@ int raw_storage_write_video_chunk(uint8_t camera_id,
 }
 
 
+/* Page cache page of the storage block device. Chunks are written at
+   512-byte steps, one pwritev each; the first write into a page that does
+   not cover it makes the kernel read the page from the card first, and
+   the pages ahead of the write front hold the previous lap. Writing whole
+   pages of zeros ahead of the chunks puts them in the cache without a
+   read: about 1 MB/s less reading at 20 cameras. The card still gets each
+   page once, at writeback. */
+#define STORAGE_PREFILL_PAGE 4096u
+
+/* Zero [start, end) of the storage device: whole pages, no read needed.
+   Caller holds storage_mutex. A failed write only costs the reads it
+   would have saved: the chunk writes that follow report real errors. */
+static void storage_prefill_pages(uint64_t start, uint64_t end)
+{
+    static const uint8_t zero[64 * 1024];
+    while (start < end) {
+        size_t n = (end - start > sizeof(zero)) ? sizeof(zero) : (size_t)(end - start);
+        ssize_t wr = pwrite(storage_fd, zero, n, (off_t)start);
+        if (wr <= 0)
+            return;
+        start += (uint64_t)wr;
+    }
+}
+
+/* Audio: end of the pages already zeroed ahead of the write front
+   (absolute device offset); 0 = none. storage_mutex. */
+static uint64_t g_audio_prefill_end = 0;
+
+/* Zero the whole pages a chunk at [off, off + len) of the audio area
+   reaches that are not zeroed yet. The tail of the last page may hold the
+   oldest audio chunk, about to be overwritten: readers skip it by its
+   header checksum, or get up to 4 KB of silence for it. */
+static void audio_prefill_for_chunk(uint64_t off, uint64_t len,
+                                    uint64_t area_off, uint64_t area_size)
+{
+    const uint64_t P = STORAGE_PREFILL_PAGE;
+    uint64_t start = (off + P - 1) & ~(P - 1);   /* the head page holds the previous chunk */
+    uint64_t end   = (off + len + P - 1) & ~(P - 1);
+    if (end > area_off + area_size)
+        end = area_off + area_size;
+    if (g_audio_prefill_end > start && g_audio_prefill_end <= end)
+        start = g_audio_prefill_end;             /* continue where the last chunk stopped */
+    else if (g_audio_prefill_end > end && g_audio_prefill_end <= end + P)
+        return;                                   /* already zeroed */
+    if (end > start) {
+        storage_prefill_pages(start, end);
+        g_audio_prefill_end = end;
+    }
+}
+
 int raw_storage_write_audio_chunk_batch(const audio_chunk_item_t *items, int count)
 {
     if (!items || count <= 0)
@@ -3247,6 +3297,9 @@ int raw_storage_write_audio_chunk_batch(const audio_chunk_item_t *items, int cou
         iov[1].iov_base = (void *)data;
         iov[1].iov_len  = size;
 
+        audio_prefill_for_chunk(header_offset, total_write_size,
+                                audio_base_offset, audio_area_size);
+
         ssize_t expected = (ssize_t)(sizeof(h) + size);
         ssize_t written  = pwritev(storage_fd, iov, 2, (off_t)header_offset);
 
@@ -3339,8 +3392,19 @@ int raw_storage_write_video_chunk_batch(uint8_t camera_id,
                 purge_index_entries_by_offset(camera_id, write_start, video_base_offset + video_area_size);
                 purge_index_entries_by_offset(camera_id, video_base_offset, video_base_offset + second_part);
             } else {
-                /* Single range purge */
-                purge_index_entries_by_offset(camera_id, write_start, write_end);
+                /* Zero the whole pages of the batch range first, up to
+                   the end of its last page (see STORAGE_PREFILL_PAGE).
+                   The tail of the last page held the oldest chunks,
+                   about to be overwritten: purge them too. */
+                uint64_t fill_start = write_start & ~(uint64_t)(STORAGE_PREFILL_PAGE - 1);
+                if (fill_start < write_start)
+                    fill_start += STORAGE_PREFILL_PAGE;  /* the head page is cached: the previous batch ends there */
+                uint64_t fill_end = (write_end + STORAGE_PREFILL_PAGE - 1) & ~(uint64_t)(STORAGE_PREFILL_PAGE - 1);
+                if (fill_end > video_base_offset + video_area_size)
+                    fill_end = write_end;
+                purge_index_entries_by_offset(camera_id, write_start, fill_end > write_end ? fill_end : write_end);
+                if (fill_end > fill_start)
+                    storage_prefill_pages(fill_start, fill_end);
             }
         }
     }
